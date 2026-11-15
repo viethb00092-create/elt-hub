@@ -4,8 +4,15 @@ import { AppButton } from "../components/AppButton";
 import { Icon } from "../components/Icon";
 import { RichTextBody, VideoEmbed } from "../components/RichContent";
 import { SafeImage } from "../components/SafeImage";
+import {
+  pickLocalizedSections,
+  pickLocalizedText,
+  translateTag,
+  useLanguage,
+} from "../contexts/LanguageContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { incrementResourceDownloadInDb } from "../lib/firestoreService";
+import { slugifyTitle } from "../lib/slugify";
 import { ArticleLayout, ArticleSection, Resource, TheoryModule } from "../types";
 
 export type ArticleDetailData = {
@@ -28,13 +35,13 @@ export type ArticleDetailData = {
   isResource: boolean;
 };
 
-function detectFileTypeLabel(url?: string, name?: string): string {
+function detectFileTypeLabel(url?: string, name?: string, isEn = true): string {
   const combined = `${name || ""} ${url || ""}`.toLowerCase();
   if (combined.includes(".doc")) return "WORD (.DOCX)";
-  if (combined.includes(".ppt")) return "SLIDE (.PPTX)";
-  if (combined.includes(".pdf")) return "TÀI LIỆU PDF";
+  if (combined.includes(".ppt")) return "SLIDES (.PPTX)";
+  if (combined.includes(".pdf")) return isEn ? "PDF DOCUMENT" : "TÀI LIỆU PDF";
   if (combined.includes("drive.google.com")) return "GOOGLE DRIVE";
-  return "TỆP GIÁO ÁN GỐC";
+  return isEn ? "SOURCE LESSON FILE" : "TỆP GIÁO ÁN GỐC";
 }
 
 export function ArticleDetailPage({
@@ -52,6 +59,9 @@ export function ArticleDetailPage({
   savedIds: string[];
   onToggleSave: (id: string) => void;
 }) {
+  const { lang } = useLanguage();
+  const isEn = lang === "en";
+
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
@@ -59,14 +69,14 @@ export function ArticleDetailPage({
   const article: ArticleDetailData | null = (() => {
     if (!id) return null;
     if (type === "resource") {
-      const found = resources.find((r) => r.id === id);
+      const found = resources.find((r) => r.id === id || slugifyTitle(r.title) === id);
       if (!found) return null;
       return {
         id: found.id,
-        title: found.title,
-        subtitle: found.description,
-        badge: found.category,
-        level: found.level,
+        title: pickLocalizedText(lang, found.titleEn, found.title),
+        subtitle: pickLocalizedText(lang, found.descriptionEn, found.description),
+        badge: translateTag(found.category, lang),
+        level: translateTag(found.level, lang),
         author: found.author,
         initials: found.initials,
         color: found.color,
@@ -78,17 +88,17 @@ export function ArticleDetailPage({
         attachmentName: found.attachmentName,
         downloadsText:
           found.downloadCount !== undefined ? String(found.downloadCount) : found.downloads,
-        sections: found.sections,
+        sections: pickLocalizedSections(lang, found.sectionsEn, found.sections),
         isResource: true,
       };
     } else {
-      const found = theoryModules.find((m) => m.id === id);
+      const found = theoryModules.find((m) => m.id === id || slugifyTitle(m.title) === id);
       if (!found) return null;
       return {
         id: found.id,
-        title: found.title,
-        subtitle: found.text,
-        badge: found.label,
+        title: pickLocalizedText(lang, found.titleEn, found.title),
+        subtitle: pickLocalizedText(lang, found.textEn, found.text),
+        badge: translateTag(found.label, lang),
         author: found.author,
         initials: found.initials,
         color: found.color,
@@ -96,7 +106,7 @@ export function ArticleDetailPage({
         coverImage: found.image,
         layout: found.layout || "zigzag",
         videoUrl: found.videoUrl,
-        sections: found.sections,
+        sections: pickLocalizedSections(lang, found.sectionsEn, found.sections),
         isResource: false,
       };
     }
@@ -106,7 +116,7 @@ export function ArticleDetailPage({
     return (
       <main className="not-found">
         <span className="section-kicker">ELT Hub</span>
-        <h1>Đang tải nội dung bài viết...</h1>
+        <h1>{isEn ? "Loading article content..." : "Đang tải nội dung bài viết..."}</h1>
       </main>
     );
   }
@@ -115,13 +125,23 @@ export function ArticleDetailPage({
     return (
       <main className="not-found">
         <span className="section-kicker">404</span>
-        <h1>Không tìm thấy bài viết</h1>
-        <p>Bài viết có thể đã được cập nhật hoặc đường dẫn chưa chính xác.</p>
+        <h1>{isEn ? "Article Not Found" : "Không tìm thấy bài viết"}</h1>
+        <p>
+          {isEn
+            ? "This article may have been updated or the link is no longer valid."
+            : "Bài viết có thể đã được cập nhật hoặc đường dẫn chưa chính xác."}
+        </p>
         <AppButton
           className="join-button"
           onClick={() => navigate(type === "resource" ? "/" : "/ly-thuyet")}
         >
-          {type === "resource" ? "Về trang chủ" : "Về thư viện lý thuyết"}
+          {type === "resource"
+            ? isEn
+              ? "Back to Home"
+              : "Về trang chủ"
+            : isEn
+              ? "Back to ELT Theory"
+              : "Về thư viện lý thuyết"}
         </AppButton>
       </main>
     );
@@ -136,7 +156,11 @@ export function ArticleDetailPage({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      alert("Thầy cô hãy sao chép đường dẫn trên thanh địa chỉ trình duyệt nhé.");
+      alert(
+        isEn
+          ? "Please copy the URL from your browser's address bar."
+          : "Thầy cô hãy sao chép đường dẫn trên thanh địa chỉ trình duyệt nhé.",
+      );
     }
   };
 
@@ -154,12 +178,12 @@ export function ArticleDetailPage({
       .map((s) => `${s.heading ? s.heading + "\n" : ""}${s.body}`)
       .join("\n\n");
     const content =
-      `HỌC LIỆU ELT HUB: ${article.title.toUpperCase()}\n` +
+      `ELT HUB TEACHING RESOURCE: ${article.title.toUpperCase()}\n` +
       `=====================================================\n` +
-      `Chuyên mục: ${article.badge} | Tác giả: ${article.author}\n\n` +
+      `Category: ${article.badge} | Author: ${article.author}\n\n` +
       `${article.subtitle}\n\n${bodyText}\n` +
       `-----------------------------------------------------\n` +
-      `Chia sẻ miễn phí từ Cộng đồng Giáo viên Tiếng Anh ELT Hub.`;
+      `Shared freely by the ELT Hub Teacher Community.`;
 
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -179,15 +203,28 @@ export function ArticleDetailPage({
             className="article-back-btn"
             onClick={() => navigate(type === "resource" ? "/" : "/ly-thuyet")}
           >
-            ← {type === "resource" ? "Quay lại danh sách tài liệu" : "Quay lại thư viện lý thuyết"}
+            ←{" "}
+            {type === "resource"
+              ? isEn
+                ? "Back to resources"
+                : "Quay lại danh sách tài liệu"
+              : isEn
+                ? "Back to ELT theory library"
+                : "Quay lại thư viện lý thuyết"}
           </button>
 
           <div className="article-topbar-actions">
             <button type="button" className="workspace-ghost-btn" onClick={handleCopyLink}>
-              {copied ? "✓ Đã sao chép link!" : "🔗 Sao chép link chia sẻ"}
+              {copied
+                ? isEn
+                  ? "✓ Link copied!"
+                  : "✓ Đã sao chép link!"
+                : isEn
+                  ? "🔗 Copy share link"
+                  : "🔗 Sao chép link chia sẻ"}
             </button>
             <button type="button" className="workspace-ghost-btn" onClick={() => window.print()}>
-              🖨️ In / Lưu PDF
+              {isEn ? "🖨️ Print / Save PDF" : "🖨️ In / Lưu PDF"}
             </button>
             {article.isResource && (
               <button
@@ -196,7 +233,15 @@ export function ArticleDetailPage({
                 onClick={() => onToggleSave(article.id)}
               >
                 <Icon name="heart" size={17} />
-                <span>{isSaved ? "Đã lưu bài viết" : "Lưu bài viết"}</span>
+                <span>
+                  {isSaved
+                    ? isEn
+                      ? "Saved"
+                      : "Đã lưu bài viết"
+                    : isEn
+                      ? "Save article"
+                      : "Lưu bài viết"}
+                </span>
               </button>
             )}
           </div>
@@ -215,11 +260,13 @@ export function ArticleDetailPage({
             <div className="author">
               <span className={`avatar ${article.color}`}>{article.initials}</span>
               <span>
-                <small>Biên soạn & chia sẻ bởi</small>
+                <small>{isEn ? "Prepared & shared by" : "Biên soạn & chia sẻ bởi"}</small>
                 <strong>{article.author}</strong>
               </span>
             </div>
-            <span className="article-date">Cập nhật: {article.publishedAt}</span>
+            <span className="article-date">
+              {isEn ? `Updated: ${article.publishedAt}` : `Cập nhật: ${article.publishedAt}`}
+            </span>
           </div>
         </header>
 
@@ -227,23 +274,41 @@ export function ArticleDetailPage({
           <div className="resource-attachment-box">
             <div>
               <span className="attachment-type-badge">
-                {detectFileTypeLabel(article.attachmentUrl, article.attachmentName)}
+                {detectFileTypeLabel(article.attachmentUrl, article.attachmentName, isEn)}
               </span>
               <h3>
                 {article.attachmentName ||
                   (article.attachmentUrl
-                    ? `Tài liệu gốc: ${article.title}`
-                    : `Bản tóm tắt giáo án: ${article.title}`)}
+                    ? isEn
+                      ? `Source File: ${article.title}`
+                      : `Tài liệu gốc: ${article.title}`
+                    : isEn
+                      ? `Lesson Guide Summary: ${article.title}`
+                      : `Bản tóm tắt giáo án: ${article.title}`)}
               </h3>
               <p>
                 {article.attachmentUrl
-                  ? "Tải về hoặc mở trực tiếp tệp giáo án, slide trình chiếu để chỉnh sửa theo lớp học của thầy cô."
-                  : "Tải về bản hướng dẫn triển khai nhanh dạng văn bản để sử dụng ngoại tuyến."}
-                {article.downloadsText ? ` · Đã có ${article.downloadsText} lượt tải` : ""}
+                  ? isEn
+                    ? "Download or open the editable lesson plan or presentation slides for your classroom."
+                    : "Tải về hoặc mở trực tiếp tệp giáo án, slide trình chiếu để chỉnh sửa theo lớp học của thầy cô."
+                  : isEn
+                    ? "Download a printable plain-text summary guide for offline classroom use."
+                    : "Tải về bản hướng dẫn triển khai nhanh dạng văn bản để sử dụng ngoại tuyến."}
+                {article.downloadsText
+                  ? isEn
+                    ? ` · ${article.downloadsText} downloads`
+                    : ` · Đã có ${article.downloadsText} lượt tải`
+                  : ""}
               </p>
             </div>
             <AppButton className="join-button" onClick={handleDownloadAttachment}>
-              {article.attachmentUrl ? "Tải tài liệu gốc" : "Tải bản tóm tắt"}{" "}
+              {article.attachmentUrl
+                ? isEn
+                  ? "Download Source File"
+                  : "Tải tài liệu gốc"
+                : isEn
+                  ? "Download Summary"
+                  : "Tải bản tóm tắt"}{" "}
               <Icon name="download" size={17} />
             </AppButton>
           </div>
@@ -278,7 +343,10 @@ export function ArticleDetailPage({
                   {hasMedia && (
                     <div className="zigzag-media-col">
                       {section.videoUrl && (
-                        <VideoEmbed url={section.videoUrl} title={section.heading || article.title} />
+                        <VideoEmbed
+                          url={section.videoUrl}
+                          title={section.heading || article.title}
+                        />
                       )}
                       {section.image && (
                         <figure className="zigzag-media" style={{ position: "relative" }}>
@@ -318,11 +386,18 @@ export function ArticleDetailPage({
 
         <div className="article-next-box">
           <div>
-            <span className="section-kicker">Áp dụng ngay vào lớp học</span>
-            <h3>Biến nội dung bài học thành trò chơi tương tác</h3>
+            <span className="section-kicker">
+              {isEn ? "Apply Immediately in Class" : "Áp dụng ngay vào lớp học"}
+            </span>
+            <h3>
+              {isEn
+                ? "Turn this lesson into an interactive classroom game"
+                : "Biến nội dung bài học thành trò chơi tương tác"}
+            </h3>
             <p>
-              Sử dụng bộ công cụ thông minh của ELT Hub để tạo nhanh vòng quay từ vựng, quiz hoặc
-              phiếu bài tập in ấn chỉ trong vài giây.
+              {isEn
+                ? "Use ELT Hub's smart classroom tools to generate vocabulary wheels, live quizzes, or printable worksheets in seconds."
+                : "Sử dụng bộ công cụ thông minh của ELT Hub để tạo nhanh vòng quay từ vựng, quiz hoặc phiếu bài tập in ấn chỉ trong vài giây."}
             </p>
           </div>
           <AppButton
@@ -332,7 +407,7 @@ export function ArticleDetailPage({
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            Mở bộ công cụ <Icon name="arrow" size={17} />
+            {isEn ? "Open Classroom Tools" : "Mở bộ công cụ"} <Icon name="arrow" size={17} />
           </AppButton>
         </div>
       </div>

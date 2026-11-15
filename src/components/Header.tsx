@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../contexts/LanguageContext";
 import { User } from "../types";
 import { AppButton } from "./AppButton";
 import { Brand } from "./Brand";
@@ -25,6 +26,9 @@ export function Header({
   onOpenAuth: () => void;
   onLogout: () => void;
 }) {
+  const { lang, setLang } = useLanguage();
+  const isEn = lang === "en";
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
@@ -45,11 +49,61 @@ export function Header({
     onNavigate(path);
   };
 
+  const renderLangSwitch = () => (
+    <div
+      role="group"
+      aria-label="Language switcher"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px",
+        borderRadius: "99px",
+        border: "1px solid var(--line)",
+        background: "var(--cream)",
+        gap: "2px",
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setLang("en")}
+        style={{
+          padding: "5px 10px",
+          borderRadius: "99px",
+          fontSize: "12px",
+          fontWeight: 800,
+          background: isEn ? "var(--green)" : "transparent",
+          color: isEn ? "white" : "var(--muted)",
+          transition: "0.15s ease",
+        }}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        onClick={() => setLang("vi")}
+        style={{
+          padding: "5px 10px",
+          borderRadius: "99px",
+          fontSize: "12px",
+          fontWeight: 800,
+          background: !isEn ? "var(--green)" : "transparent",
+          color: !isEn ? "white" : "var(--muted)",
+          transition: "0.15s ease",
+        }}
+      >
+        VI
+      </button>
+    </div>
+  );
+
   return (
     <header className="site-header">
       <div className="nav-wrap">
         <Brand onNavigate={handleNavClick} />
-        <nav className={`main-nav ${menuOpen ? "open" : ""}`} aria-label="Điều hướng chính">
+        <nav
+          className={`main-nav ${menuOpen ? "open" : ""}`}
+          aria-label={isEn ? "Main navigation" : "Điều hướng chính"}
+        >
           <a
             className={currentPath.startsWith("/ly-thuyet") ? "active" : ""}
             href="/ly-thuyet"
@@ -58,7 +112,7 @@ export function Header({
               handleNavClick("/ly-thuyet");
             }}
           >
-            Lý thuyết
+            {isEn ? "ELT Theory" : "Lý thuyết"}
           </a>
           <a
             className={currentPath.startsWith("/dien-dan") ? "active" : ""}
@@ -68,7 +122,7 @@ export function Header({
               handleNavClick("/dien-dan");
             }}
           >
-            Diễn đàn
+            {isEn ? "Forum" : "Diễn đàn"}
           </a>
           <a
             className={currentPath.startsWith("/cong-cu") ? "active" : ""}
@@ -78,7 +132,7 @@ export function Header({
               handleNavClick("/cong-cu");
             }}
           >
-            Công cụ
+            {isEn ? "Tools" : "Công cụ"}
           </a>
 
           {!user && (
@@ -90,12 +144,14 @@ export function Header({
                 onOpenAuth();
               }}
             >
-              Đăng nhập / Tham gia miễn phí →
+              {isEn ? "Sign In / Join Free →" : "Đăng nhập / Tham gia miễn phí →"}
             </button>
           )}
         </nav>
 
         <div className="nav-actions">
+          {renderLangSwitch()}
+
           {user ? (
             <div className="user-menu-wrap" ref={accountRef}>
               <button
@@ -126,14 +182,22 @@ export function Header({
                     <div>
                       <strong>{user.name}</strong>
                       <span className={`role-pill ${user.role === "admin" ? "is-admin" : ""}`}>
-                        {user.role === "admin" ? "Quản trị viên (Admin)" : "Giáo viên thành viên"}
+                        {user.role === "admin"
+                          ? isEn
+                            ? "Administrator (Admin)"
+                            : "Quản trị viên (Admin)"
+                          : isEn
+                            ? "Teacher Member"
+                            : "Giáo viên thành viên"}
                       </span>
                     </div>
                   </div>
 
                   {user.role === "admin" && (
                     <div className="user-dropdown-section">
-                      <span className="dropdown-section-label">Quản trị hệ thống</span>
+                      <span className="dropdown-section-label">
+                        {isEn ? "System Administration" : "Quản trị hệ thống"}
+                      </span>
                       <button
                         type="button"
                         role="menuitem"
@@ -142,15 +206,21 @@ export function Header({
                       >
                         <Icon name="sparkle" size={16} />
                         <span>
-                          Cổng đăng bài & Duyệt bài
-                          {pendingCount > 0 ? ` (${pendingCount} chờ duyệt)` : ""}
+                          {isEn ? "Admin Content Studio" : "Cổng đăng bài & Duyệt bài"}
+                          {pendingCount > 0
+                            ? isEn
+                              ? ` (${pendingCount} pending)`
+                              : ` (${pendingCount} chờ duyệt)`
+                            : ""}
                         </span>
                       </button>
                     </div>
                   )}
 
                   <div className="user-dropdown-section">
-                    <span className="dropdown-section-label">Tài khoản cá nhân</span>
+                    <span className="dropdown-section-label">
+                      {isEn ? "Personal Account" : "Tài khoản cá nhân"}
+                    </span>
                     <button
                       type="button"
                       role="menuitem"
@@ -161,7 +231,7 @@ export function Header({
                       }}
                     >
                       <Icon name="book" size={16} />
-                      <span>+ Đóng góp tài liệu</span>
+                      <span>{isEn ? "+ Contribute Resource" : "+ Đóng góp tài liệu"}</span>
                     </button>
                     <button
                       type="button"
@@ -173,7 +243,11 @@ export function Header({
                       }}
                     >
                       <Icon name="heart" size={16} />
-                      <span>Tài liệu đã lưu ({savedCount})</span>
+                      <span>
+                        {isEn
+                          ? `Saved Resources (${savedCount})`
+                          : `Tài liệu đã lưu (${savedCount})`}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -182,7 +256,7 @@ export function Header({
                       onClick={() => handleNavClick("/dien-dan")}
                     >
                       <Icon name="users" size={16} />
-                      <span>Thảo luận cộng đồng</span>
+                      <span>{isEn ? "Community Forum" : "Thảo luận cộng đồng"}</span>
                     </button>
                   </div>
 
@@ -196,7 +270,7 @@ export function Header({
                         onLogout();
                       }}
                     >
-                      <span>Đăng xuất</span>
+                      <span>{isEn ? "Sign Out" : "Đăng xuất"}</span>
                     </button>
                   </div>
                 </div>
@@ -205,10 +279,10 @@ export function Header({
           ) : (
             <>
               <AppButton className="login-button" onClick={onOpenAuth}>
-                Đăng nhập
+                {isEn ? "Sign In" : "Đăng nhập"}
               </AppButton>
               <AppButton className="join-button" onClick={onOpenAuth}>
-                Tham gia miễn phí <Icon name="arrow" size={16} />
+                {isEn ? "Join Free" : "Tham gia miễn phí"} <Icon name="arrow" size={16} />
               </AppButton>
             </>
           )}
@@ -217,7 +291,7 @@ export function Header({
         <AppButton
           className="menu-button"
           onClick={() => setMenuOpen(!menuOpen)}
-          ariaLabel="Mở menu"
+          ariaLabel={isEn ? "Open menu" : "Mở menu"}
         >
           <Icon name={menuOpen ? "close" : "menu"} size={23} />
         </AppButton>

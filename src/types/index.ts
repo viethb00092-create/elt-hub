@@ -1,3 +1,5 @@
+export type Lang = "en" | "vi";
+
 export type IconName =
   | "arrow"
   | "book"
@@ -13,12 +15,36 @@ export type IconName =
 
 export type UserRole = "admin" | "member";
 
+export type AdminPermissions = {
+  canPublishResources: boolean;
+  canPublishTheory: boolean;
+  canApprovePending: boolean;
+  canDeleteArticles: boolean;
+  canBulkImport: boolean;
+  canBulkForum: boolean;
+  canAiExpand: boolean;
+  canManageMedia: boolean;
+  canSeedData: boolean;
+};
+
+export type ManagedAdmin = {
+  email: string;
+  name: string;
+  enabled: boolean;
+  permissions: AdminPermissions;
+  addedBy: string;
+  updatedAt: string;
+  updatedAtMs: number;
+};
+
 export type User = {
   uid: string;
   email: string;
   name: string;
   initials: string;
   role: UserRole;
+  isSuperAdmin?: boolean;
+  permissions?: AdminPermissions;
 };
 
 export type ArticleLayout = "standard" | "zigzag";
@@ -36,7 +62,9 @@ export type ResourceStatus = "approved" | "pending";
 export type Resource = {
   id: string;
   title: string;
+  titleEn?: string;
   description: string;
+  descriptionEn?: string;
   category: string;
   level: string;
   author: string;
@@ -54,13 +82,16 @@ export type Resource = {
   layout?: ArticleLayout;
   videoUrl?: string;
   sections: ArticleSection[];
+  sectionsEn?: ArticleSection[];
 };
 
 export type TheoryModule = {
   id: string;
   title: string;
+  titleEn?: string;
   label: string;
   text: string;
+  textEn?: string;
   author: string;
   initials: string;
   color: string;
@@ -70,6 +101,7 @@ export type TheoryModule = {
   layout?: ArticleLayout;
   videoUrl?: string;
   sections: ArticleSection[];
+  sectionsEn?: ArticleSection[];
 };
 
 export type Comment = {
@@ -78,6 +110,7 @@ export type Comment = {
   initials: string;
   color: string;
   content: string;
+  contentEn?: string;
   createdAt: string;
   upvotes: number;
   upvotedBy: string[];
@@ -86,7 +119,9 @@ export type Comment = {
 export type Discussion = {
   id: string;
   title: string;
+  titleEn?: string;
   content: string;
+  contentEn?: string;
   author: string;
   initials: string;
   color: string;

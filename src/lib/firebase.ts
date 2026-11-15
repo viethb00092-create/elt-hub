@@ -31,3 +31,22 @@ export function isAdminEmail(email?: string | null): boolean {
     .filter(Boolean);
   return adminEmails.includes(email.trim().toLowerCase());
 }
+
+export function isSuperAdminEmail(email?: string | null, displayName?: string | null): boolean {
+  const lowerEmail = (email || "").trim().toLowerCase();
+  const lowerName = (displayName || "").trim().toLowerCase();
+
+  // Mặc định tài khoản viet.hb00092 là Super Admin
+  if (lowerEmail.startsWith("viet.hb00092@") || lowerName === "viet.hb00092") {
+    return true;
+  }
+
+  const rawSuperList = (import.meta.env.VITE_SUPER_ADMIN_EMAILS || "") as string;
+  if (!rawSuperList.trim() || !lowerEmail) return false;
+
+  const superEmails = rawSuperList
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return superEmails.includes(lowerEmail);
+}

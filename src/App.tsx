@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AskModal } from "./components/AskModal";
 import { AuthModal } from "./components/AuthModal";
@@ -7,24 +7,31 @@ import { ContributeModal } from "./components/ContributeModal";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { ThreadModal } from "./components/ThreadModal";
+import { LanguageProvider } from "./contexts/LanguageContext";
 import { initialDiscussions, initialResources, initialTheoryModules } from "./data/mockData";
-import { auth, isAdminEmail, isFirebaseConfigured } from "./lib/firebase";
+import { auth, isAdminEmail, isFirebaseConfigured, isSuperAdminEmail } from "./lib/firebase";
 import {
   approveResourceInDb,
   createDiscussionInDb,
+  DEFAULT_REGULAR_ADMIN_PERMISSIONS,
+  deleteManagedAdminFromDb,
   deleteResourceFromDb,
   deleteTheoryFromDb,
+  saveManagedAdminToDb,
   saveResourceToDb,
   saveTheoryToDb,
   seedInitialDataToFirestore,
   subscribeDiscussions,
+  subscribeManagedAdmins,
   subscribeResources,
   subscribeTheoryModules,
   subscribeUserSaved,
+  SUPER_ADMIN_PERMISSIONS,
   updateDiscussionCommentsInDb,
   updateDiscussionUpvoteInDb,
   updateUserSavedInDb,
 } from "./lib/firestoreService";
+import { slugifyTitle } from "./lib/slugify";
 import { AdminPage } from "./pages/AdminPage";
 import { ArticleDetailPage } from "./pages/ArticleDetailPage";
 import { ForumPage } from "./pages/ForumPage";
@@ -32,7 +39,7 @@ import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { TheoryPage } from "./pages/TheoryPage";
 import { ToolsPage } from "./pages/ToolsPage";
-import { Discussion, Resource, TheoryModule, User } from "./types";
+import { Discussion, ManagedAdmin, Resource, TheoryModule, User } from "./types";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -44,7 +51,7 @@ function getInitials(name: string): string {
     .slice(0, 2);
 }
 
-export default function App() {
+function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -63,8 +70,14 @@ export default function App() {
   const [forumThreads, setForumThreads] = useState<Discussion[]>(
     isFirebaseConfigured ? [] : initialDiscussions,
   );
+  const [managedAdmins, setManagedAdmins] = useState<ManagedAdmin[]>([]);
 
-  const [user, setUser] = useState<User | null>(null);
+  const [authProfile, setAuthProfile] = useState<{
+    uid: string;
+    email: string;
+    name: string;
+    initials: string;
+  } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
 
   const activeThread = forumThreads.find((t) => t.id === activeThreadId) || null;
@@ -77,16 +90,15 @@ export default function App() {
       if (firebaseUser) {
         const displayName =
           firebaseUser.displayName ||
-          (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Giáo viên");
-        setUser({
+          (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Teacher");
+        setAuthProfile({
           uid: firebaseUser.uid,
           email: firebaseUser.email || "",
           name: displayName,
           initials: getInitials(displayName),
-          role: isAdminEmail(firebaseUser.email) ? "admin" : "member",
         });
       } else {
-        setUser(null);
+        setAuthProfile(null);
         setSaved([]);
       }
     });
@@ -119,6 +131,71 @@ export default function App() {
       unsubForum();
     };
   }, []);
+
+  // Lắng nghe danh sách tài khoản quản lý sau khi đã xác thực đăng nhập
+  useEffect(() => {
+    if (!isFirebaseConfigured || !authProfile) {
+      setManagedAdmins([]);
+      return;
+    }
+
+    const unsubAdmins = subscribeManagedAdmins((items) => {
+      setManagedAdmins(items);
+    });
+
+    return () => unsubAdmins();
+  }, [authProfile]);
+
+  const user: User | null = useMemo(() => {
+    if (!authProfile) return null;
+
+    if (isSuperAdminEmail(authProfile.email, authProfile.name)) {
+      return {
+        ...authProfile,
+        role: "admin",
+        isSuperAdmin: true,
+        permissions: SUPER_ADMIN_PERMISSIONS,
+      };
+    }
+
+    const matchedManaged = managedAdmins.find(
+      (m) => m.email.toLowerCase() === authProfile.email.toLowerCase(),
+    );
+
+    if (matchedManaged) {
+      if (!matchedManaged.enabled) {
+        return {
+          ...authProfile,
+          role: "member",
+          isSuperAdmin: false,
+        };
+      }
+      return {
+        ...authProfile,
+        role: "admin",
+        isSuperAdmin: false,
+        permissions: {
+          ...DEFAULT_REGULAR_ADMIN_PERMISSIONS,
+          ...matchedManaged.permissions,
+        },
+      };
+    }
+
+    if (isAdminEmail(authProfile.email)) {
+      return {
+        ...authProfile,
+        role: "admin",
+        isSuperAdmin: false,
+        permissions: DEFAULT_REGULAR_ADMIN_PERMISSIONS,
+      };
+    }
+
+    return {
+      ...authProfile,
+      role: "member",
+      isSuperAdmin: false,
+    };
+  }, [authProfile, managedAdmins]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !user) return;
@@ -201,9 +278,28 @@ export default function App() {
     }
   }
 
+  async function handleSaveManagedAdmin(admin: ManagedAdmin) {
+    setManagedAdmins((curr) => [
+      admin,
+      ...curr.filter((a) => a.email.toLowerCase() !== admin.email.toLowerCase()),
+    ]);
+    if (isFirebaseConfigured) {
+      await saveManagedAdminToDb(admin);
+    }
+  }
+
+  async function handleDeleteManagedAdmin(email: string) {
+    setManagedAdmins((curr) =>
+      curr.filter((a) => a.email.toLowerCase() !== email.toLowerCase()),
+    );
+    if (isFirebaseConfigured) {
+      await deleteManagedAdminFromDb(email);
+    }
+  }
+
   async function handleSeedFirestore() {
     if (!isFirebaseConfigured) {
-      alert("Vui lòng điền thông tin Firebase vào file .env trước.");
+      alert("Please configure Firebase in your .env file first.");
       return;
     }
     await seedInitialDataToFirestore();
@@ -213,7 +309,7 @@ export default function App() {
     if (isFirebaseConfigured) {
       await signOut(auth);
     }
-    setUser(null);
+    setAuthProfile(null);
     if (location.pathname === "/admin") {
       handleNavigate("/");
     }
@@ -240,7 +336,7 @@ export default function App() {
       initials: user.initials,
       color: "avatar-mint",
       content,
-      createdAt: "Vừa xong",
+      createdAt: "Just now",
       upvotes: 1,
       upvotedBy: [user.name],
     };
@@ -312,8 +408,8 @@ export default function App() {
     <div id="top" className="site-shell">
       {!isFirebaseConfigured && (
         <div className="firebase-setup-banner">
-          Chế độ xem trước cục bộ: Hãy điền cấu hình Firebase vào file <code>.env</code> để kích
-          hoạt đăng nhập thật & lưu trữ đám mây.
+          Local Preview Mode: Please add your Firebase configuration in <code>.env</code> to enable
+          cloud storage and authentication.
         </div>
       )}
 
@@ -337,7 +433,7 @@ export default function App() {
               user={user}
               resources={resources}
               loading={loadingData}
-              onSelectResource={(item) => handleNavigate(`/tai-lieu/${item.id}`)}
+              onSelectResource={(item) => handleNavigate(`/tai-lieu/${slugifyTitle(item.title)}`)}
               savedIds={saved}
               onToggleSaved={toggleSaved}
               onOpenAuth={() => setIsAuthOpen(true)}
@@ -364,7 +460,7 @@ export default function App() {
           element={
             <TheoryPage
               modules={theoryModules}
-              onOpenModule={(mod) => handleNavigate(`/ly-thuyet/${mod.id}`)}
+              onOpenModule={(mod) => handleNavigate(`/ly-thuyet/${slugifyTitle(mod.title)}`)}
             />
           }
         />
@@ -409,13 +505,17 @@ export default function App() {
               user={user}
               resources={resources}
               theoryModules={theoryModules}
+              discussions={forumThreads}
+              managedAdmins={managedAdmins}
               onSaveResource={handleSaveResource}
               onApproveResource={handleApproveResource}
               onDeleteResource={handleDeleteResource}
               onSaveTheory={handleSaveTheory}
               onDeleteTheory={handleDeleteTheory}
-              onPreviewResource={(item) => handleNavigate(`/tai-lieu/${item.id}`)}
-              onPreviewTheory={(mod) => handleNavigate(`/ly-thuyet/${mod.id}`)}
+              onSaveManagedAdmin={handleSaveManagedAdmin}
+              onDeleteManagedAdmin={handleDeleteManagedAdmin}
+              onPreviewResource={(item) => handleNavigate(`/tai-lieu/${slugifyTitle(item.title)}`)}
+              onPreviewTheory={(mod) => handleNavigate(`/ly-thuyet/${slugifyTitle(mod.title)}`)}
               onSeedFirestore={handleSeedFirestore}
               onOpenAuth={() => setIsAuthOpen(true)}
               onNavigateHome={() => handleNavigate("/")}
@@ -452,5 +552,13 @@ export default function App() {
         />
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
   );
 }

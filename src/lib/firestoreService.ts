@@ -12,12 +12,45 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { initialDiscussions, initialResources, initialTheoryModules } from "../data/mockData";
-import { Comment, Discussion, Resource, TheoryModule, ToolDeck, ToolId } from "../types";
+import {
+  AdminPermissions,
+  Comment,
+  Discussion,
+  ManagedAdmin,
+  Resource,
+  TheoryModule,
+  ToolDeck,
+  ToolId,
+} from "../types";
 import { db } from "./firebase";
 
 function cleanData<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
+
+export const DEFAULT_REGULAR_ADMIN_PERMISSIONS: AdminPermissions = {
+  canPublishResources: true,
+  canPublishTheory: true,
+  canApprovePending: true,
+  canDeleteArticles: true,
+  canBulkImport: false,
+  canBulkForum: false,
+  canAiExpand: false,
+  canManageMedia: false,
+  canSeedData: false,
+};
+
+export const SUPER_ADMIN_PERMISSIONS: AdminPermissions = {
+  canPublishResources: true,
+  canPublishTheory: true,
+  canApprovePending: true,
+  canDeleteArticles: true,
+  canBulkImport: true,
+  canBulkForum: true,
+  canAiExpand: true,
+  canManageMedia: true,
+  canSeedData: true,
+};
 
 // 1. Lắng nghe thời gian thực danh sách Tài liệu Trang chủ
 export function subscribeResources(
@@ -303,4 +336,38 @@ export async function getToolDeckById(deckId: string): Promise<ToolDeck | null> 
     ...(snap.data() as Omit<ToolDeck, "id">),
     id: snap.id,
   };
+}
+
+// 11. Quản lý tài khoản Admin & Phân quyền chức năng (Super Admin)
+export function subscribeManagedAdmins(
+  onData: (items: ManagedAdmin[]) => void,
+  onError?: (err: Error) => void,
+) {
+  return onSnapshot(
+    collection(db, "managedAdmins"),
+    (snapshot) => {
+      const list: ManagedAdmin[] = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<ManagedAdmin, "email">),
+        email: d.id,
+      }));
+      list.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+      onData(list);
+    },
+    (error) => onError?.(error),
+  );
+}
+
+export async function saveManagedAdminToDb(admin: ManagedAdmin) {
+  const normalizedEmail = admin.email.trim().toLowerCase();
+  const payload = cleanData({
+    ...admin,
+    email: normalizedEmail,
+    updatedAtMs: admin.updatedAtMs || Date.now(),
+  });
+  await setDoc(doc(db, "managedAdmins", normalizedEmail), payload);
+}
+
+export async function deleteManagedAdminFromDb(email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  await deleteDoc(doc(db, "managedAdmins", normalizedEmail));
 }

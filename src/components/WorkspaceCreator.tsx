@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLanguage } from "../contexts/LanguageContext";
+import { YLE_VOCAB_THEMES } from "../data/yleBank.ts";
 import { generateToolContent } from "../lib/aiToolGenerator";
 import { isFirebaseConfigured } from "../lib/firebase";
 import {
@@ -8,82 +10,162 @@ import {
   saveToolDeckToDb,
   subscribeUserToolDecks,
 } from "../lib/firestoreService";
-import { ToolDeck, ToolId, ToolItem, User } from "../types";
+import { Lang, ToolDeck, ToolId, ToolItem, User } from "../types";
 import { AppButton } from "./AppButton";
 import { Icon } from "./Icon";
 
-const toolPresets: Record<
-  ToolId,
-  {
-    defaultTitle: string;
-    inputLabel: string;
-    helperText: string;
-    sampleInput: string;
-  }
-> = {
+type PresetCopy = {
+  defaultTitle: string;
+  inputLabel: string;
+  helperText: string;
+  sampleInput: string;
+};
+
+const toolPresets: Record<ToolId, Record<Lang, PresetCopy>> = {
   gameshow: {
-    defaultTitle: "English Grammar Showdown — Unit 4",
-    inputLabel: "Danh sách câu hỏi (Câu hỏi | Đáp án A | B | C | Đáp án đúng)",
-    helperText: "Mỗi dòng 1 câu hỏi, ngăn cách bằng dấu gạch đứng (|). Đáp án đúng ghi A, B hoặc C.",
-    sampleInput:
-      'What is the past simple form of "go"? | went | goed | gone | A\n' +
-      "Which word is an adjective? | quickly | beautiful | happiness | B\n" +
-      "Choose the correct sentence: | She don't like milk. | She doesn't likes milk. | She doesn't like milk. | C\n" +
-      '"Apple, Banana, Mango" belong to which group? | Fruits | Vegetables | Drinks | A',
+    en: {
+      defaultTitle: "English Grammar Showdown — Unit 4",
+      inputLabel: "Question List (Question | Option A | Option B | Option C | Correct Answer)",
+      helperText:
+        "One question per line separated by vertical bars (|). Use A, B, or C for the correct answer.",
+      sampleInput:
+        'What is the past simple form of "go"? | went | goed | gone | A\n' +
+        "Which word is an adjective? | quickly | beautiful | happiness | B\n" +
+        "Choose the correct sentence: | She don't like milk. | She doesn't likes milk. | She doesn't like milk. | C\n" +
+        '"Apple, Banana, Mango" belong to which group? | Fruits | Vegetables | Drinks | A',
+    },
+    vi: {
+      defaultTitle: "English Grammar Showdown — Unit 4",
+      inputLabel: "Danh sách câu hỏi (Câu hỏi | Đáp án A | B | C | Đáp án đúng)",
+      helperText:
+        "Mỗi dòng 1 câu hỏi, ngăn cách bằng dấu gạch đứng (|). Đáp án đúng ghi A, B hoặc C.",
+      sampleInput:
+        'What is the past simple form of "go"? | went | goed | gone | A\n' +
+        "Which word is an adjective? | quickly | beautiful | happiness | B\n" +
+        "Choose the correct sentence: | She don't like milk. | She doesn't likes milk. | She doesn't like milk. | C\n" +
+        '"Apple, Banana, Mango" belong to which group? | Fruits | Vegetables | Drinks | A',
+    },
   },
   wheel: {
-    defaultTitle: "Vocabulary Wheel — Fruits & Food",
-    inputLabel: "Danh sách từ vựng hoặc tên học sinh (mỗi dòng 1 mục)",
-    helperText: "Vòng quay sẽ tự động chia ô theo số lượng từ bạn nhập bên dưới.",
-    sampleInput: "Apple\nWatermelon\nStrawberry\nPineapple\nAvocado\nMango\nSandwich\nLemonade",
+    en: {
+      defaultTitle: "Vocabulary Wheel — Fruits & Food",
+      inputLabel: "Vocabulary words or student names (one item per line)",
+      helperText: "The spinner wheel automatically divides slices based on the number of entries below.",
+      sampleInput: "Apple\nWatermelon\nStrawberry\nPineapple\nAvocado\nMango\nSandwich\nLemonade",
+    },
+    vi: {
+      defaultTitle: "Vocabulary Wheel — Fruits & Food",
+      inputLabel: "Danh sách từ vựng hoặc tên học sinh (mỗi dòng 1 mục)",
+      helperText: "Vòng quay sẽ tự động chia ô theo số lượng từ bạn nhập bên dưới.",
+      sampleInput: "Apple\nWatermelon\nStrawberry\nPineapple\nAvocado\nMango\nSandwich\nLemonade",
+    },
   },
   bingo: {
-    defaultTitle: "Classroom Vocabulary Bingo",
-    inputLabel: "Danh sách từ vựng Bingo (mỗi dòng 1 từ hoặc cách nhau bởi dấu phẩy)",
-    helperText: "Nhập tối thiểu 9 từ (lưới 3×3) hoặc 16 từ (lưới 4×4) để tạo thẻ ngẫu nhiên.",
-    sampleInput:
-      "Teacher, Student, Whiteboard, Notebook, Pencil, Backpack, Library, Homework, Classroom, Dictionary, Eraser, Ruler, Scissors, Marker, Globe, Calendar",
+    en: {
+      defaultTitle: "Classroom Vocabulary Bingo",
+      inputLabel: "Bingo vocabulary list (one word per line or comma-separated)",
+      helperText:
+        "Enter at least 9 words (3×3 grid) or 16 words (4×4 grid) to generate randomized cards.",
+      sampleInput:
+        "Teacher, Student, Whiteboard, Notebook, Pencil, Backpack, Library, Homework, Classroom, Dictionary, Eraser, Ruler, Scissors, Marker, Globe, Calendar",
+    },
+    vi: {
+      defaultTitle: "Classroom Vocabulary Bingo",
+      inputLabel: "Danh sách từ vựng Bingo (mỗi dòng 1 từ hoặc cách nhau bởi dấu phẩy)",
+      helperText: "Nhập tối thiểu 9 từ (lưới 3×3) hoặc 16 từ (lưới 4×4) để tạo thẻ ngẫu nhiên.",
+      sampleInput:
+        "Teacher, Student, Whiteboard, Notebook, Pencil, Backpack, Library, Homework, Classroom, Dictionary, Eraser, Ruler, Scissors, Marker, Globe, Calendar",
+    },
   },
   quiz: {
-    defaultTitle: "Quick Check Quiz — Present Simple",
-    inputLabel: "Bộ câu hỏi trắc nghiệm nhanh (Câu hỏi | A | B | C | Đáp án đúng)",
-    helperText: "Trình chiếu trực tiếp lên bảng để cả lớp chọn nhanh đáp án.",
-    sampleInput:
-      "My brother _____ to school by bike every day. | go | goes | going | B\n" +
-      "_____ they play football on Sundays? | Do | Does | Are | A\n" +
-      "Water _____ at 100 degrees Celsius. | boil | boiling | boils | C",
+    en: {
+      defaultTitle: "Quick Check Quiz — Present Simple",
+      inputLabel: "Multiple-choice questions (Question | A | B | C | Correct Answer)",
+      helperText: "Project directly onto the classroom screen for instant whole-class checks.",
+      sampleInput:
+        "My brother _____ to school by bike every day. | go | goes | going | B\n" +
+        "_____ they play football on Sundays? | Do | Does | Are | A\n" +
+        "Water _____ at 100 degrees Celsius. | boil | boiling | boils | C",
+    },
+    vi: {
+      defaultTitle: "Quick Check Quiz — Present Simple",
+      inputLabel: "Bộ câu hỏi trắc nghiệm nhanh (Câu hỏi | A | B | C | Đáp án đúng)",
+      helperText: "Trình chiếu trực tiếp lên bảng để cả lớp chọn nhanh đáp án.",
+      sampleInput:
+        "My brother _____ to school by bike every day. | go | goes | going | B\n" +
+        "_____ they play football on Sundays? | Do | Does | Are | A\n" +
+        "Water _____ at 100 degrees Celsius. | boil | boiling | boils | C",
+    },
   },
   scramble: {
-    defaultTitle: "Word Scramble Warm-up",
-    inputLabel: "Danh sách từ xáo trộn (TỪ KHÓA | Gợi ý tiếng Anh)",
-    helperText: "Hệ thống tự động đảo lộn chữ cái để học sinh đoán từ gốc.",
-    sampleInput:
-      "ELEPHANT | A very large gray animal with a long trunk\n" +
-      "BUTTERFLY | A colorful insect with big wings\n" +
-      "ASTRONAUT | A person who travels into space\n" +
-      "LIBRARY | A quiet place where you borrow books\n" +
-      "BREAKFAST | The first meal of the day",
+    en: {
+      defaultTitle: "Word Scramble Warm-up",
+      inputLabel: "Scrambled word list (TARGET WORD | English clue)",
+      helperText: "Letters are automatically shuffled for students to unscramble the target word.",
+      sampleInput:
+        "ELEPHANT | A very large gray animal with a long trunk\n" +
+        "BUTTERFLY | A colorful insect with big wings\n" +
+        "ASTRONAUT | A person who travels into space\n" +
+        "LIBRARY | A quiet place where you borrow books\n" +
+        "BREAKFAST | The first meal of the day",
+    },
+    vi: {
+      defaultTitle: "Word Scramble Warm-up",
+      inputLabel: "Danh sách từ xáo trộn (TỪ KHÓA | Gợi ý tiếng Anh)",
+      helperText: "Hệ thống tự động đảo lộn chữ cái để học sinh đoán từ gốc.",
+      sampleInput:
+        "ELEPHANT | A very large gray animal with a long trunk\n" +
+        "BUTTERFLY | A colorful insect with big wings\n" +
+        "ASTRONAUT | A person who travels into space\n" +
+        "LIBRARY | A quiet place where you borrow books\n" +
+        "BREAKFAST | The first meal of the day",
+    },
   },
   "exit-ticket": {
-    defaultTitle: "Exit Ticket — Tổng kết cuối tiết học",
-    inputLabel: "Các câu hỏi phản hồi cuối giờ (mỗi dòng 1 câu hỏi)",
-    helperText: "Phát nhanh 2 phút cuối giờ để kiểm tra mức độ hiểu bài của học sinh.",
-    sampleInput:
-      "1. Ba từ vựng tiếng Anh mới em nhớ nhất trong tiết học hôm nay:\n" +
-      "2. Một mẫu câu hoàn chỉnh em có thể tự đặt với từ vừa học:\n" +
-      "3. Một điều em còn băn khoăn hoặc muốn thầy/cô giải thích thêm:",
+    en: {
+      defaultTitle: "Exit Ticket — End-of-Lesson Reflection",
+      inputLabel: "End-of-lesson reflection prompts (one question per line)",
+      helperText: "Hand out or project during the final 2 minutes to check student understanding.",
+      sampleInput:
+        "1. Three new English vocabulary words I remember best from today's lesson:\n" +
+        "2. One complete sentence I can write using today's target language:\n" +
+        "3. One thing I am still unsure about or would like the teacher to review:",
+    },
+    vi: {
+      defaultTitle: "Exit Ticket — Tổng kết cuối tiết học",
+      inputLabel: "Các câu hỏi phản hồi cuối giờ (mỗi dòng 1 câu hỏi)",
+      helperText: "Phát nhanh 2 phút cuối giờ để kiểm tra mức độ hiểu bài của học sinh.",
+      sampleInput:
+        "1. Ba từ vựng tiếng Anh mới em nhớ nhất trong tiết học hôm nay:\n" +
+        "2. Một mẫu câu hoàn chỉnh em có thể tự đặt với từ vừa học:\n" +
+        "3. Một điều em còn băn khoăn hoặc muốn thầy/cô giải thích thêm:",
+    },
   },
   worksheet: {
-    defaultTitle: "Practice Worksheet: Fill in the Blanks",
-    inputLabel: "Nội dung bài tập điền từ (đặt từ cần đục lỗ trong dấu ngoặc vuông [ ])",
-    helperText:
-      "Các từ nằm trong [ngoặc vuông] sẽ tự động trích xuất lên khung Word Bank và biến thành chỗ trống.",
-    sampleInput:
-      "She [goes] to school by bicycle every morning.\n" +
-      "They are [playing] football in the schoolyard right now.\n" +
-      "Yesterday, my family [visited] the history museum.\n" +
-      "We should [protect] the environment by planting more trees.\n" +
-      "What [time] do you usually have breakfast?",
+    en: {
+      defaultTitle: "Practice Worksheet: Fill in the Blanks",
+      inputLabel: "Fill-in-the-blank sentences (wrap target words in [square brackets])",
+      helperText:
+        "Words inside [square brackets] are automatically extracted into the Word Bank and turned into blanks.",
+      sampleInput:
+        "She [goes] to school by bicycle every morning.\n" +
+        "They are [playing] football in the schoolyard right now.\n" +
+        "Yesterday, my family [visited] the history museum.\n" +
+        "We should [protect] the environment by planting more trees.\n" +
+        "What [time] do you usually have breakfast?",
+    },
+    vi: {
+      defaultTitle: "Practice Worksheet: Fill in the Blanks",
+      inputLabel: "Nội dung bài tập điền từ (đặt từ cần đục lỗ trong dấu ngoặc vuông [ ])",
+      helperText:
+        "Các từ nằm trong [ngoặc vuông] sẽ tự động trích xuất lên khung Word Bank và biến thành chỗ trống.",
+      sampleInput:
+        "She [goes] to school by bicycle every morning.\n" +
+        "They are [playing] football in the schoolyard right now.\n" +
+        "Yesterday, my family [visited] the history museum.\n" +
+        "We should [protect] the environment by planting more trees.\n" +
+        "What [time] do you usually have breakfast?",
+    },
   },
 };
 
@@ -130,11 +212,14 @@ export function WorkspaceCreator({
   onOpenAuth: () => void;
   onBack: () => void;
 }) {
+  const { lang } = useLanguage();
+  const isEn = lang === "en";
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const deckIdParam = searchParams.get("deck");
 
-  const preset = toolPresets[tool.id];
+  const preset = toolPresets[tool.id][lang];
   const [lessonTitle, setLessonTitle] = useState(preset.defaultTitle);
   const [rawInput, setRawInput] = useState(preset.sampleInput);
 
@@ -146,9 +231,9 @@ export function WorkspaceCreator({
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // State Trợ lý tạo nội dung tự động theo chủ đề
-  const [aiTopic, setAiTopic] = useState("");
-  const [aiLevel, setAiLevel] = useState("Kids (Tiểu học)");
+  // State Kho Cambridge YLE (Starters / Movers / Flyers + Grammar Bank)
+  const [selectedYlePack, setSelectedYlePack] = useState("animals");
+  const [aiLevel, setAiLevel] = useState("Pre A1 Starters");
   const [generatingAi, setGeneratingAi] = useState(false);
 
   // State Chế độ trình chiếu toàn màn hình trên lớp
@@ -177,6 +262,18 @@ export function WorkspaceCreator({
 
   // State cho Worksheet Maker
   const [showAnswerKey, setShowAnswerKey] = useState(false);
+
+  useEffect(() => {
+    const otherLang: Lang = lang === "en" ? "vi" : "en";
+    const otherPreset = toolPresets[tool.id][otherLang];
+    const currentPreset = toolPresets[tool.id][lang];
+    if (!currentDeckId && lessonTitle === otherPreset.defaultTitle) {
+      setLessonTitle(currentPreset.defaultTitle);
+    }
+    if (!currentDeckId && rawInput === otherPreset.sampleInput) {
+      setRawInput(currentPreset.sampleInput);
+    }
+  }, [lang, tool.id, currentDeckId, lessonTitle, rawInput]);
 
   const resetPlayStates = () => {
     setQIndex(0);
@@ -229,14 +326,18 @@ export function WorkspaceCreator({
         }
         resetPlayStates();
         setNoticeType("success");
-        setStatusNotice(`Đang mở bộ nội dung: "${deck.title}" (tác giả: ${deck.ownerName})`);
+        setStatusNotice(
+          isEn
+            ? `Opened deck: "${deck.title}" (author: ${deck.ownerName})`
+            : `Đang mở bộ nội dung: "${deck.title}" (tác giả: ${deck.ownerName})`,
+        );
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [deckIdParam, tool.id, navigate]);
+  }, [deckIdParam, tool.id, navigate, isEn]);
 
   const handleResetSample = () => {
     setCurrentDeckId(null);
@@ -250,42 +351,42 @@ export function WorkspaceCreator({
     }
   };
 
-  // Tạo nội dung tự động từ chủ đề
-  const handleAiGenerate = async () => {
-    if (!aiTopic.trim()) {
-      alert("Thầy cô hãy nhập chủ đề bài học (VD: Body parts, Food & Drink...) trước nhé!");
-      return;
-    }
+  const handleLoadYlePack = async (packId = selectedYlePack, targetLevel = aiLevel) => {
     setGeneratingAi(true);
     try {
-      const result = await generateToolContent(tool.id, aiTopic, aiLevel);
+      const result = await generateToolContent(tool.id, packId, targetLevel, lang);
       setCurrentDeckId(null);
       setLessonTitle(result.title);
       setRawInput(result.rawInput);
       resetPlayStates();
 
-      if (result.source === "gemini") {
-        setNoticeType("success");
-        setStatusNotice(`✨ Gemini AI đã tạo xong bộ câu hỏi thật cho chủ đề "${aiTopic.trim()}"!`);
-      } else {
-        setNoticeType("warning");
-        setStatusNotice(
-          `⚠️ Đang dùng mẫu có sẵn cho "${aiTopic.trim()}". ${result.warning || ""}`,
-        );
-      }
+      const itemCount = result.rawInput
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean).length;
+
+      setNoticeType("success");
+      setStatusNotice(
+        isEn
+          ? `✓ Loaded Cambridge YLE pack "${result.title}" (${itemCount} items ready)!`
+          : `✓ Đã nạp bộ dữ liệu Cambridge YLE "${result.title}" (${itemCount} mục sẵn sàng)!`,
+      );
     } finally {
       setGeneratingAi(false);
     }
   };
 
-  // Lưu bộ nội dung lên Firestore
   const handleSaveDeck = async (): Promise<string | null> => {
     if (!user) {
       onOpenAuth();
       return null;
     }
     if (!isFirebaseConfigured) {
-      alert("Vui lòng cấu hình Firebase trong file .env để lưu bộ nội dung.");
+      alert(
+        isEn
+          ? "Please configure Firebase in your .env file to save decks."
+          : "Vui lòng cấu hình Firebase trong file .env để lưu bộ nội dung.",
+      );
       return null;
     }
 
@@ -307,10 +408,18 @@ export function WorkspaceCreator({
       setCurrentDeckId(deckId);
       setSearchParams({ deck: deckId }, { replace: true });
       setNoticeType("success");
-      setStatusNotice(`✓ Đã lưu "${payload.title}" vào tài khoản của thầy cô!`);
+      setStatusNotice(
+        isEn
+          ? `✓ Saved "${payload.title}" to your account!`
+          : `✓ Đã lưu "${payload.title}" vào tài khoản của thầy cô!`,
+      );
       return deckId;
     } catch {
-      alert("Không thể lưu bộ nội dung. Vui lòng kiểm tra Firestore Rules cho collection toolDecks.");
+      alert(
+        isEn
+          ? "Unable to save deck. Please check Firestore Rules for toolDecks."
+          : "Không thể lưu bộ nội dung. Vui lòng kiểm tra Firestore Rules cho collection toolDecks.",
+      );
       return null;
     } finally {
       setSavingDeck(false);
@@ -334,7 +443,11 @@ export function WorkspaceCreator({
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2600);
     } catch {
-      alert(`Link trình chiếu của thầy cô: ${shareUrl}`);
+      alert(
+        isEn
+          ? `Your classroom presentation link: ${shareUrl}`
+          : `Link trình chiếu của thầy cô: ${shareUrl}`,
+      );
     }
   };
 
@@ -348,7 +461,9 @@ export function WorkspaceCreator({
     resetPlayStates();
     setSearchParams({ deck: deck.id }, { replace: true });
     setNoticeType("success");
-    setStatusNotice(`Đã nạp bộ nội dung "${deck.title}".`);
+    setStatusNotice(
+      isEn ? `Loaded deck "${deck.title}".` : `Đã nạp bộ nội dung "${deck.title}".`,
+    );
   };
 
   const parsedQuestions = useMemo(() => {
@@ -360,24 +475,26 @@ export function WorkspaceCreator({
         const parts = line.split("|").map((p) => p.trim());
         const answerLetter = (parts[4] || "A").toUpperCase();
         return {
-          question: parts[0] || "Câu hỏi mẫu?",
+          question: parts[0] || (isEn ? "Sample question?" : "Câu hỏi mẫu?"),
           options: [
-            { key: "A", text: parts[1] || "Đáp án A" },
-            { key: "B", text: parts[2] || "Đáp án B" },
-            { key: "C", text: parts[3] || "Đáp án C" },
+            { key: "A", text: parts[1] || (isEn ? "Option A" : "Đáp án A") },
+            { key: "B", text: parts[2] || (isEn ? "Option B" : "Đáp án B") },
+            { key: "C", text: parts[3] || (isEn ? "Option C" : "Đáp án C") },
           ],
           correct: ["A", "B", "C"].includes(answerLetter) ? answerLetter : "A",
         };
       });
-  }, [rawInput]);
+  }, [rawInput, isEn]);
 
   const wheelItems = useMemo(() => {
     const items = rawInput
       .split("\n")
       .map((line) => line.trim())
       .filter((item) => item.length > 0 && !hiddenWords.includes(item));
-    return items.length > 0 ? items : ["Nhập từ vựng bên trái"];
-  }, [rawInput, hiddenWords]);
+    return items.length > 0
+      ? items
+      : [isEn ? "Enter vocabulary on the left" : "Nhập từ vựng bên trái"];
+  }, [rawInput, hiddenWords, isEn]);
 
   const bingoCells = useMemo(() => {
     const words = rawInput
@@ -410,18 +527,28 @@ export function WorkspaceCreator({
         return {
           original: cleanWord,
           scrambled: scrambleWord(cleanWord, scrambleSeed),
-          hint: hintPart || "Sắp xếp lại các chữ cái thành từ đúng",
+          hint:
+            hintPart ||
+            (isEn
+              ? "Unscramble the letters to form the correct word"
+              : "Sắp xếp lại các chữ cái thành từ đúng"),
         };
       });
-  }, [rawInput, scrambleSeed]);
+  }, [rawInput, scrambleSeed, isEn]);
 
   const exitPrompts = useMemo(() => {
     const lines = rawInput
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
-    return lines.length > 0 ? lines : ["1. Điều em tâm đắc nhất trong bài học hôm nay:"];
-  }, [rawInput]);
+    return lines.length > 0
+      ? lines
+      : [
+          isEn
+            ? "1. Your key takeaway from today's lesson:"
+            : "1. Điều em tâm đắc nhất trong bài học hôm nay:",
+        ];
+  }, [rawInput, isEn]);
 
   const worksheetData = useMemo(() => {
     const lines = rawInput
@@ -461,16 +588,22 @@ export function WorkspaceCreator({
     }, 3100);
   };
 
+  const supportsGrammarBank =
+    tool.id === "gameshow" ||
+    tool.id === "quiz" ||
+    tool.id === "worksheet" ||
+    tool.id === "exit-ticket";
+
   return (
     <main className="workspace-page">
       <div className="workspace-container">
         <div className="workspace-topbar">
           <button type="button" className="article-back-btn" onClick={onBack}>
-            ← Quay lại kho công cụ
+            ← {isEn ? "Back to Tools" : "Quay lại kho công cụ"}
           </button>
           <div className="workspace-topbar-actions">
             <button type="button" className="workspace-ghost-btn" onClick={handleResetSample}>
-              Nạp mẫu gốc
+              {isEn ? "Reset Sample" : "Nạp mẫu gốc"}
             </button>
             <button
               type="button"
@@ -479,20 +612,32 @@ export function WorkspaceCreator({
               onClick={handleSaveDeck}
             >
               {savingDeck
-                ? "Đang lưu..."
+                ? isEn
+                  ? "Saving..."
+                  : "Đang lưu..."
                 : currentDeckId
-                  ? "💾 Cập nhật bộ đã lưu"
-                  : "💾 Lưu bộ câu hỏi"}
+                  ? isEn
+                    ? "💾 Update Saved Deck"
+                    : "💾 Cập nhật bộ đã lưu"
+                  : isEn
+                    ? "💾 Save Deck"
+                    : "💾 Lưu bộ câu hỏi"}
             </button>
             <button
               type="button"
               className="workspace-ghost-btn"
               onClick={handleCopyClassroomLink}
             >
-              {copiedLink ? "✓ Đã sao chép link!" : "🔗 Link trình chiếu lớp"}
+              {copiedLink
+                ? isEn
+                  ? "✓ Link Copied!"
+                  : "✓ Đã sao chép link!"
+                : isEn
+                  ? "🔗 Classroom Share Link"
+                  : "🔗 Link trình chiếu lớp"}
             </button>
             <AppButton className="join-button" onClick={() => window.print()}>
-              In / Xuất PDF <Icon name="download" size={16} />
+              {isEn ? "Print / Export PDF" : "In / Xuất PDF"} <Icon name="download" size={16} />
             </AppButton>
           </div>
         </div>
@@ -506,7 +651,7 @@ export function WorkspaceCreator({
           >
             <span>{statusNotice}</span>
             <button type="button" onClick={() => setStatusNotice("")}>
-              Đóng
+              {isEn ? "Close" : "Đóng"}
             </button>
           </div>
         )}
@@ -525,50 +670,88 @@ export function WorkspaceCreator({
                     value={lessonTitle}
                     onChange={(event) => setLessonTitle(event.target.value)}
                     className="workspace-title-input"
-                    aria-label="Tên bài tập hoặc trò chơi"
-                    placeholder="Nhập tiêu đề bài giảng..."
+                    aria-label={isEn ? "Activity or game title" : "Tên bài tập hoặc trò chơi"}
+                    placeholder={
+                      isEn ? "Enter lesson or activity title..." : "Nhập tiêu đề bài giảng..."
+                    }
                   />
                 </div>
               </div>
               <p className="workspace-info-desc">{tool.description}</p>
             </div>
 
+            {/* Kho Dữ Liệu Chuẩn Cambridge YLE (Starters / Movers / Flyers — 14-16 mục/bộ, 0 API) */}
             <div className="workspace-ai-card">
               <div className="workspace-ai-head">
                 <Icon name="sparkle" size={16} />
-                <strong>Trợ lý tạo nội dung tự động theo chủ đề</strong>
+                <strong>
+                  {isEn
+                    ? "Cambridge YLE Vocabulary & Grammar Bank (14–16 items/pack)"
+                    : "Kho Từ vựng & Ngữ pháp Cambridge YLE (14–16 câu/bộ)"}
+                </strong>
               </div>
               <div className="workspace-ai-row">
-                <input
-                  type="text"
-                  value={aiTopic}
-                  onChange={(event) => setAiTopic(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleAiGenerate();
-                    }
+                <select
+                  value={selectedYlePack}
+                  onChange={(event) => {
+                    const nextPack = event.target.value;
+                    setSelectedYlePack(nextPack);
+                    handleLoadYlePack(nextPack, aiLevel);
                   }}
-                  placeholder="VD: Body parts, Travel & Holidays, Past Simple..."
                   className="admin-input"
-                />
+                  aria-label={isEn ? "Choose Cambridge YLE topic" : "Chọn chủ đề Cambridge YLE"}
+                >
+                  {supportsGrammarBank && (
+                    <option value="grammar">
+                      {isEn
+                        ? "📘 Grammar & Structures (15 Questions)"
+                        : "📘 Kho Ngữ pháp & Cấu trúc (15 câu)"}
+                    </option>
+                  )}
+                  <optgroup
+                    label={
+                      isEn ? "Thematic Vocabulary (14–16 words)" : "Từ vựng theo chủ đề (14–16 từ)"
+                    }
+                  >
+                    {YLE_VOCAB_THEMES.map((theme) => (
+                      <option key={theme.id} value={theme.id}>
+                        {isEn ? theme.labelEn : theme.labelVi}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+
                 <select
                   value={aiLevel}
-                  onChange={(event) => setAiLevel(event.target.value)}
+                  onChange={(event) => {
+                    const nextLv = event.target.value;
+                    setAiLevel(nextLv);
+                    handleLoadYlePack(selectedYlePack, nextLv);
+                  }}
                   className="admin-input workspace-ai-select"
-                  aria-label="Chọn cấp độ học sinh"
+                  aria-label={isEn ? "Select Cambridge YLE level" : "Chọn cấp độ Cambridge YLE"}
                 >
-                  <option value="Kids (Tiểu học)">Kids (Tiểu học)</option>
-                  <option value="Teens (THCS / THPT)">Teens (THCS/THPT)</option>
-                  <option value="Giao tiếp tổng quát">Giao tiếp</option>
+                  <option value="Pre A1 Starters">Pre A1 Starters</option>
+                  <option value="A1 Movers">A1 Movers</option>
+                  <option value="A2 Flyers">A2 Flyers</option>
+                  <option value="All YLE Levels">
+                    {isEn ? "All YLE Levels" : "Tổng hợp YLE"}
+                  </option>
                 </select>
+
                 <button
                   type="button"
                   className="workspace-ai-btn"
                   disabled={generatingAi}
-                  onClick={handleAiGenerate}
+                  onClick={() => handleLoadYlePack(selectedYlePack, aiLevel)}
                 >
-                  {generatingAi ? "Đang tạo..." : "✨ Tạo tự động"}
+                  {generatingAi
+                    ? isEn
+                      ? "Loading..."
+                      : "Đang nạp..."
+                    : isEn
+                      ? "🎲 Shuffle New Set"
+                      : "🎲 Trộn bộ mới"}
                 </button>
               </div>
             </div>
@@ -581,7 +764,7 @@ export function WorkspaceCreator({
 
               {tool.id === "bingo" && (
                 <div className="workspace-subcontrols">
-                  <span>Kích thước thẻ:</span>
+                  <span>{isEn ? "Card size:" : "Kích thước thẻ:"}</span>
                   <button
                     type="button"
                     className={`filter-chip ${bingoSize === 3 ? "active" : ""}`}
@@ -590,7 +773,7 @@ export function WorkspaceCreator({
                       setMarkedCells([]);
                     }}
                   >
-                    3 × 3 (9 ô)
+                    {isEn ? "3 × 3 (9 cells)" : "3 × 3 (9 ô)"}
                   </button>
                   <button
                     type="button"
@@ -600,7 +783,7 @@ export function WorkspaceCreator({
                       setMarkedCells([]);
                     }}
                   >
-                    4 × 4 (16 ô)
+                    {isEn ? "4 × 4 (16 cells)" : "4 × 4 (16 ô)"}
                   </button>
                 </div>
               )}
@@ -621,10 +804,14 @@ export function WorkspaceCreator({
 
             <div className="workspace-saved-card">
               <div className="workspace-saved-head">
-                <strong>Bộ nội dung đã lưu của tôi ({myDecks.length})</strong>
+                <strong>
+                  {isEn
+                    ? `My Saved Decks (${myDecks.length})`
+                    : `Bộ nội dung đã lưu của tôi (${myDecks.length})`}
+                </strong>
                 {!user && (
                   <button type="button" onClick={onOpenAuth}>
-                    Đăng nhập để lưu →
+                    {isEn ? "Sign in to save →" : "Đăng nhập để lưu →"}
                   </button>
                 )}
               </div>
@@ -643,34 +830,52 @@ export function WorkspaceCreator({
                           onClick={() => handleLoadDeck(deck)}
                         >
                           <strong>{deck.title}</strong>
-                          <small>Cập nhật: {deck.updatedAt}</small>
+                          <small>
+                            {isEn ? `Updated: ${deck.updatedAt}` : `Cập nhật: ${deck.updatedAt}`}
+                          </small>
                         </button>
                         <button
                           type="button"
                           className="saved-deck-del"
-                          title="Xóa bộ này"
+                          title={isEn ? "Delete this deck" : "Xóa bộ này"}
                           onClick={async () => {
-                            if (window.confirm(`Xóa bộ nội dung "${deck.title}"?`)) {
+                            if (
+                              window.confirm(
+                                isEn
+                                  ? `Delete saved deck "${deck.title}"?`
+                                  : `Xóa bộ nội dung "${deck.title}"?`,
+                              )
+                            ) {
                               await deleteToolDeckFromDb(deck.id);
                               if (currentDeckId === deck.id) setCurrentDeckId(null);
                             }
                           }}
                         >
-                          Xóa
+                          {isEn ? "Delete" : "Xóa"}
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <p className="workspace-saved-empty">
-                    Thầy cô chưa lưu bộ nào cho công cụ này. Hãy soạn nội dung rồi bấm{" "}
-                    <strong>“💾 Lưu bộ câu hỏi”</strong> phía trên.
+                    {isEn ? (
+                      <>
+                        You haven't saved any decks for this tool yet. Prepare your content and
+                        click <strong>“💾 Save Deck”</strong> above.
+                      </>
+                    ) : (
+                      <>
+                        Thầy cô chưa lưu bộ nào cho công cụ này. Hãy soạn nội dung rồi bấm{" "}
+                        <strong>“💾 Lưu bộ câu hỏi”</strong> phía trên.
+                      </>
+                    )}
                   </p>
                 )
               ) : (
                 <p className="workspace-saved-empty">
-                  Đăng nhập tài khoản giáo viên để lưu trữ bộ đề trên đám mây và tạo link trình
-                  chiếu nhanh cho lớp học.
+                  {isEn
+                    ? "Sign in with a teacher account to save decks to the cloud and generate instant classroom presentation links."
+                    : "Đăng nhập tài khoản giáo viên để lưu trữ bộ đề trên đám mây và tạo link trình chiếu nhanh cho lớp học."}
                 </p>
               )}
             </div>
@@ -681,7 +886,12 @@ export function WorkspaceCreator({
               <div className="preview-bar">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
                   <span className="preview-live-dot">
-                    <i /> {isPresentationMode ? "TRÌNH CHIẾU LỚP HỌC" : "LIVE PREVIEW"}
+                    <i />{" "}
+                    {isPresentationMode
+                      ? isEn
+                        ? "CLASSROOM PRESENTATION"
+                        : "TRÌNH CHIẾU LỚP HỌC"
+                      : "LIVE PREVIEW"}
                   </span>
                   <strong>{lessonTitle || tool.title}</strong>
                 </div>
@@ -690,22 +900,32 @@ export function WorkspaceCreator({
                   className="workspace-ghost-btn"
                   onClick={() => setIsPresentationMode((v) => !v)}
                 >
-                  {isPresentationMode ? "✕ Thoát toàn màn hình (Esc)" : "⛶ Trình chiếu lớp học"}
+                  {isPresentationMode
+                    ? isEn
+                      ? "✕ Exit Fullscreen (Esc)"
+                      : "✕ Thoát toàn màn hình (Esc)"
+                    : isEn
+                      ? "⛶ Classroom Mode"
+                      : "⛶ Trình chiếu lớp học"}
                 </button>
               </div>
 
               {(tool.id === "gameshow" || tool.id === "quiz") && (
                 <div className={`preview-quiz-stage ${tool.id === "gameshow" ? "is-gameshow" : ""}`}>
                   {parsedQuestions.length === 0 ? (
-                    <p className="preview-empty">Hãy nhập ít nhất 1 câu hỏi ở khung bên trái.</p>
+                    <p className="preview-empty">
+                      {isEn
+                        ? "Please enter at least 1 question in the editor on the left."
+                        : "Hãy nhập ít nhất 1 câu hỏi ở khung bên trái."}
+                    </p>
                   ) : quizFinished ? (
                     <div className="quiz-result-box">
                       <span className="quiz-trophy">★</span>
-                      <h3>Hoàn thành phần thi!</h3>
+                      <h3>{isEn ? "Quiz Complete!" : "Hoàn thành phần thi!"}</h3>
                       <p>
-                        Tổng điểm đạt được:{" "}
+                        {isEn ? "Total Score: " : "Tổng điểm đạt được: "}
                         <strong>
-                          {score} / {parsedQuestions.length * 10} điểm
+                          {score} / {parsedQuestions.length * 10} {isEn ? "pts" : "điểm"}
                         </strong>
                       </p>
                       <AppButton
@@ -717,7 +937,7 @@ export function WorkspaceCreator({
                           setQuizFinished(false);
                         }}
                       >
-                        Chơi lại từ đầu
+                        {isEn ? "Play Again" : "Chơi lại từ đầu"}
                       </AppButton>
                     </div>
                   ) : (
@@ -728,9 +948,12 @@ export function WorkspaceCreator({
                         <div className="quiz-live-card">
                           <div className="quiz-status-row">
                             <span>
-                              Câu hỏi {safeIndex + 1} / {parsedQuestions.length}
+                              {isEn ? "Question" : "Câu hỏi"} {safeIndex + 1} /{" "}
+                              {parsedQuestions.length}
                             </span>
-                            <span className="quiz-score-pill">Điểm lớp: {score}</span>
+                            <span className="quiz-score-pill">
+                              {isEn ? `Class Score: ${score}` : `Điểm lớp: ${score}`}
+                            </span>
                           </div>
 
                           <h3 className="quiz-question-text">{currentQ.question}</h3>
@@ -769,8 +992,12 @@ export function WorkspaceCreator({
                             <div className="quiz-feedback-footer">
                               <span>
                                 {selectedChoice === currentQ.correct
-                                  ? "Chính xác! +10 điểm cho cả lớp."
-                                  : `Chưa đúng rồi! Đáp án đúng là ${currentQ.correct}.`}
+                                  ? isEn
+                                    ? "Correct! +10 points for the class."
+                                    : "Chính xác! +10 điểm cho cả lớp."
+                                  : isEn
+                                    ? `Not quite! The correct answer is ${currentQ.correct}.`
+                                    : `Chưa đúng rồi! Đáp án đúng là ${currentQ.correct}.`}
                               </span>
                               <AppButton
                                 className="join-button"
@@ -784,8 +1011,12 @@ export function WorkspaceCreator({
                                 }}
                               >
                                 {safeIndex + 1 < parsedQuestions.length
-                                  ? "Câu tiếp theo →"
-                                  : "Xem tổng kết"}
+                                  ? isEn
+                                    ? "Next Question →"
+                                    : "Câu tiếp theo →"
+                                  : isEn
+                                    ? "View Summary"
+                                    : "Xem tổng kết"}
                               </AppButton>
                             </div>
                           )}
@@ -836,7 +1067,7 @@ export function WorkspaceCreator({
                               x="160"
                               y="160"
                               fill="#ffffff"
-                              fontSize={count > 10 ? "11" : "13"}
+                              fontSize={count > 12 ? "10" : count > 10 ? "11" : "13"}
                               fontWeight="700"
                               textAnchor="end"
                               dominantBaseline="middle"
@@ -853,7 +1084,13 @@ export function WorkspaceCreator({
 
                   <div className="wheel-controls">
                     <AppButton className="join-button" onClick={handleSpinWheel}>
-                      {spinning ? "Đang quay..." : "QUAY NGAY!"}
+                      {spinning
+                        ? isEn
+                          ? "Spinning..."
+                          : "Đang quay..."
+                        : isEn
+                          ? "SPIN NOW!"
+                          : "QUAY NGAY!"}
                     </AppButton>
                     {hiddenWords.length > 0 && (
                       <button
@@ -861,14 +1098,16 @@ export function WorkspaceCreator({
                         className="workspace-ghost-btn"
                         onClick={() => setHiddenWords([])}
                       >
-                        Khôi phục {hiddenWords.length} từ đã ẩn
+                        {isEn
+                          ? `Restore ${hiddenWords.length} hidden items`
+                          : `Khôi phục ${hiddenWords.length} từ đã ẩn`}
                       </button>
                     )}
                   </div>
 
                   {pickedWord && (
                     <div className="wheel-winner-banner">
-                      <span>Từ được chọn:</span>
+                      <span>{isEn ? "Selected item:" : "Từ được chọn:"}</span>
                       <strong>{pickedWord}</strong>
                       {wheelItems.length > 1 && (
                         <button
@@ -878,7 +1117,7 @@ export function WorkspaceCreator({
                             setPickedWord(null);
                           }}
                         >
-                          Ẩn từ này khỏi vòng quay
+                          {isEn ? "Hide from wheel" : "Ẩn từ này khỏi vòng quay"}
                         </button>
                       )}
                     </div>
@@ -899,7 +1138,7 @@ export function WorkspaceCreator({
                           setMarkedCells([]);
                         }}
                       >
-                        Trộn thẻ ngẫu nhiên
+                        {isEn ? "Shuffle Card" : "Trộn thẻ ngẫu nhiên"}
                       </button>
                     </div>
 
@@ -921,13 +1160,15 @@ export function WorkspaceCreator({
                             }
                           >
                             <span>{word}</span>
-                            {isMarked && <small>✓ Đã gọi</small>}
+                            {isMarked && <small>{isEn ? "✓ Called" : "✓ Đã gọi"}</small>}
                           </button>
                         );
                       })}
                     </div>
                     <p className="sheet-footnote">
-                      Mẹo trên lớp: Bấm vào từng ô để đánh dấu từ vựng giáo viên vừa đọc to.
+                      {isEn
+                        ? "Classroom tip: Click each cell to mark words called out by the teacher."
+                        : "Mẹo trên lớp: Bấm vào từng ô để đánh dấu từ vựng giáo viên vừa đọc to."}
                     </p>
                   </div>
                 </div>
@@ -936,7 +1177,11 @@ export function WorkspaceCreator({
               {tool.id === "scramble" && (
                 <div className="preview-sheet-stage">
                   <div className="scramble-toolbar">
-                    <span>Click vào từng từ để kiểm tra đáp án</span>
+                    <span>
+                      {isEn
+                        ? "Click each card to reveal the answer"
+                        : "Click vào từng từ để kiểm tra đáp án"}
+                    </span>
                     <button
                       type="button"
                       className="workspace-ghost-btn"
@@ -945,7 +1190,7 @@ export function WorkspaceCreator({
                         setRevealedWords([]);
                       }}
                     >
-                      Xáo trộn lại chữ cái
+                      {isEn ? "Reshuffle Letters" : "Xáo trộn lại chữ cái"}
                     </button>
                   </div>
 
@@ -966,7 +1211,9 @@ export function WorkspaceCreator({
                                 </span>
                               ))}
                           </div>
-                          <p className="scramble-hint">Gợi ý: {item.hint}</p>
+                          <p className="scramble-hint">
+                            {isEn ? `Hint: ${item.hint}` : `Gợi ý: ${item.hint}`}
+                          </p>
                           <button
                             type="button"
                             className="text-action"
@@ -976,7 +1223,13 @@ export function WorkspaceCreator({
                               )
                             }
                           >
-                            {isRevealed ? "Ẩn đáp án" : "Hiện đáp án"}
+                            {isRevealed
+                              ? isEn
+                                ? "Hide Answer"
+                                : "Ẩn đáp án"
+                              : isEn
+                                ? "Reveal Answer"
+                                : "Hiện đáp án"}
                           </button>
                         </div>
                       );
@@ -990,12 +1243,16 @@ export function WorkspaceCreator({
                   <div className="a4-sheet exit-ticket-sheet">
                     <div className="sheet-top-meta">
                       <span>ELT HUB · EXIT TICKET</span>
-                      <span>Thời gian: 2 phút cuối giờ</span>
+                      <span>{isEn ? "Time: Last 2 minutes" : "Thời gian: 2 phút cuối giờ"}</span>
                     </div>
                     <h3>{lessonTitle}</h3>
                     <div className="student-info-line">
-                      <span>Họ và tên: ........................................</span>
-                      <span>Lớp: ................</span>
+                      <span>
+                        {isEn
+                          ? "Student Name: ........................................"
+                          : "Họ và tên: ........................................"}
+                      </span>
+                      <span>{isEn ? "Class: ................" : "Lớp: ................"}</span>
                     </div>
 
                     <div className="exit-prompts-list">
@@ -1004,7 +1261,11 @@ export function WorkspaceCreator({
                           <label>{prompt}</label>
                           <input
                             type="text"
-                            placeholder="Học sinh điền nhanh câu trả lời tại đây..."
+                            placeholder={
+                              isEn
+                                ? "Students write their quick response here..."
+                                : "Học sinh điền nhanh câu trả lời tại đây..."
+                            }
                           />
                         </div>
                       ))}
@@ -1023,7 +1284,13 @@ export function WorkspaceCreator({
                         className="workspace-ghost-btn"
                         onClick={() => setShowAnswerKey((v) => !v)}
                       >
-                        {showAnswerKey ? "Ẩn đáp án (Answer Key)" : "Hiện đáp án (Answer Key)"}
+                        {showAnswerKey
+                          ? isEn
+                            ? "Hide Answer Key"
+                            : "Ẩn đáp án (Answer Key)"
+                          : isEn
+                            ? "Show Answer Key"
+                            : "Hiện đáp án (Answer Key)"}
                       </button>
                     </div>
                     <h3>{lessonTitle}</h3>
