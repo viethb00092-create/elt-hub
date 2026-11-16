@@ -4,6 +4,24 @@ import { Brand } from "./Brand";
 import { Icon } from "./Icon";
 import { SearchBox } from "./SearchBox";
 
+const CONTACTS = [
+  {
+    nameVi: "Hoàng Bá Việt",
+    nameEn: "Hoang Ba Viet",
+    email: "viet.hb00092@sinhvien.hoasen.edu.vn",
+  },
+  {
+    nameVi: "Huỳnh Ngọc Minh Khôi",
+    nameEn: "Huynh Ngoc Minh Khoi",
+    email: "khoi.hnm00013@sinhvien.hoasen.edu.vn",
+  },
+  {
+    nameVi: "Vũ Đức Anh",
+    nameEn: "Vu Duc Anh",
+    email: "anh.vd00166@sinhvien.hoasen.edu.vn",
+  },
+];
+
 export function Footer({
   onNavigate,
   onOpenContribute,
@@ -37,32 +55,66 @@ export function Footer({
           </p>
           <div
             style={{
-              marginTop: "12px",
+              marginTop: "14px",
               display: "grid",
-              gap: "4px",
-              fontSize: "12px",
-              color: "#455b55",
-              lineHeight: 1.55,
+              gap: "6px",
+              fontSize: "12.5px",
+              color: "#9db0aa",
+              lineHeight: 1.6,
             }}
           >
-            <span>
-              <strong>{isEn ? "Host Institution:" : "Đơn vị chủ quản:"}</strong>{" "}
-              {isEn ? "Hoa Sen University" : "Trường Đại học Hoa Sen (Hoa Sen University)"}
-            </span>
-            <span>
-              <strong>{isEn ? "Contact Person:" : "Người phụ trách:"}</strong>{" "}
-              {isEn ? "Hoang Ba Viet" : "Hoàng Bá Việt"} —{" "}
-              <a
-                href="mailto:viet.hb00092@sinhvien.hoasen.edu.vn"
-                style={{ color: "var(--orange)", fontWeight: 700, textDecoration: "underline" }}
+            <div>
+              <strong style={{ color: "#dce7e3" }}>
+                {isEn ? "Host Institution:" : "Đơn vị chủ quản:"}
+              </strong>{" "}
+              <span style={{ color: "#f6d989", fontWeight: 700 }}>
+                {isEn ? "Hoa Sen University" : "Trường Đại học Hoa Sen (Hoa Sen University)"}
+              </span>
+            </div>
+
+            <div>
+              <strong style={{ color: "#dce7e3" }}>
+                {isEn ? "Contact Persons:" : "Người phụ trách:"}
+              </strong>
+              <ul
+                style={{
+                  marginTop: "4px",
+                  paddingLeft: "14px",
+                  display: "grid",
+                  gap: "3px",
+                  listStyle: "disc",
+                }}
               >
-                viet.hb00092@sinhvien.hoasen.edu.vn
-              </a>
-            </span>
-            <span>
-              <strong>{isEn ? "Last Updated:" : "Cập nhật lần cuối:"}</strong>{" "}
-              {isEn ? "November 15, 2026" : "15/11/2026"}
-            </span>
+                {CONTACTS.map((person) => (
+                  <li key={person.email} style={{ color: "#fffdf8" }}>
+                    <span style={{ fontWeight: 700, color: "#fffdf8" }}>
+                      {isEn ? person.nameEn : person.nameVi}
+                    </span>{" "}
+                    <span style={{ color: "#9db0aa" }}>—</span>{" "}
+                    <a
+                      href={`mailto:${person.email}`}
+                      style={{
+                        color: "#ff8c5a",
+                        fontWeight: 700,
+                        textDecoration: "underline",
+                        wordBreak: "break-all",
+                      }}
+                    >
+                      {person.email}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <strong style={{ color: "#dce7e3" }}>
+                {isEn ? "Last Updated:" : "Cập nhật lần cuối:"}
+              </strong>{" "}
+              <span style={{ color: "#f6d989", fontWeight: 700 }}>
+                {isEn ? "November 15, 2026" : "15/11/2026"}
+              </span>
+            </div>
           </div>
         </div>
 

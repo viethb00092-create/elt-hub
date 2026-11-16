@@ -39,6 +39,7 @@ import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { TheoryPage } from "./pages/TheoryPage";
 import { ToolsPage } from "./pages/ToolsPage";
+import { UserPortalPage } from "./pages/UserPortalPage";
 import { Discussion, ManagedAdmin, Resource, TheoryModule, User } from "./types";
 
 function getInitials(name: string): string {
@@ -59,6 +60,7 @@ function AppContent() {
   const [isAskOpen, setIsAskOpen] = useState(false);
   const [isContributeOpen, setIsContributeOpen] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [highlightCommentId, setHighlightCommentId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(isFirebaseConfigured);
 
   const [resources, setResources] = useState<Resource[]>(
@@ -82,6 +84,16 @@ function AppContent() {
 
   const activeThread = forumThreads.find((t) => t.id === activeThreadId) || null;
   const pendingCount = resources.filter((r) => r.status === "pending").length;
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const threadParam = params.get("thread");
+    const commentParam = params.get("comment");
+    if (threadParam) {
+      setActiveThreadId(threadParam);
+      setHighlightCommentId(commentParam || null);
+    }
+  }, [location.search]);
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -114,12 +126,20 @@ function AppContent() {
         setResources(items);
         setLoadingData(false);
       },
-      () => setLoadingData(false),
+      () => {
+        setResources(initialResources);
+        setLoadingData(false);
+      },
     );
 
-    const unsubTheory = subscribeTheoryModules((items) => {
-      setTheoryModules(items);
-    });
+    const unsubTheory = subscribeTheoryModules(
+      (items) => {
+        setTheoryModules(items);
+      },
+      () => {
+        setTheoryModules(initialTheoryModules);
+      },
+    );
 
     const unsubForum = subscribeDiscussions((items) => {
       setForumThreads(items);
@@ -132,7 +152,6 @@ function AppContent() {
     };
   }, []);
 
-  // Lắng nghe danh sách tài khoản quản lý sau khi đã xác thực đăng nhập
   useEffect(() => {
     if (!isFirebaseConfigured || !authProfile) {
       setManagedAdmins([]);
@@ -310,7 +329,7 @@ function AppContent() {
       await signOut(auth);
     }
     setAuthProfile(null);
-    if (location.pathname === "/admin") {
+    if (location.pathname === "/admin" || location.pathname === "/ho-so") {
       handleNavigate("/");
     }
   }
@@ -322,6 +341,7 @@ function AppContent() {
       setForumThreads((curr) => [newPost, ...curr]);
     }
     setIsAskOpen(false);
+    setHighlightCommentId(null);
     setActiveThreadId(newPost.id);
   }
 
@@ -404,6 +424,15 @@ function AppContent() {
     }
   }
 
+  const handleCloseThreadModal = () => {
+    setActiveThreadId(null);
+    setHighlightCommentId(null);
+    const params = new URLSearchParams(location.search);
+    if (params.has("thread") || params.has("comment")) {
+      navigate(location.pathname, { replace: true });
+    }
+  };
+
   return (
     <div id="top" className="site-shell">
       {!isFirebaseConfigured && (
@@ -484,7 +513,10 @@ function AppContent() {
               user={user}
               threads={forumThreads}
               onOpenAskModal={() => setIsAskOpen(true)}
-              onOpenThread={(t) => setActiveThreadId(t.id)}
+              onOpenThread={(t) => {
+                setHighlightCommentId(null);
+                setActiveThreadId(t.id);
+              }}
               onToggleUpvoteThread={handleToggleUpvoteThread}
               onRequestAuth={() => setIsAuthOpen(true)}
             />
@@ -497,6 +529,22 @@ function AppContent() {
         <Route
           path="/cong-cu/:toolId"
           element={<ToolsPage user={user} onOpenAuth={() => setIsAuthOpen(true)} />}
+        />
+        <Route
+          path="/ho-so"
+          element={
+            <UserPortalPage
+              user={user}
+              resources={resources}
+              theoryModules={theoryModules}
+              discussions={forumThreads}
+              savedIds={saved}
+              onNavigate={handleNavigate}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenContribute={handleOpenContribute}
+              onOpenAskModal={() => (user ? setIsAskOpen(true) : setIsAuthOpen(true))}
+            />
+          }
         />
         <Route
           path="/admin"
@@ -543,11 +591,15 @@ function AppContent() {
           user={user}
           thread={activeThread}
           allThreads={forumThreads}
-          onClose={() => setActiveThreadId(null)}
+          highlightCommentId={highlightCommentId}
+          onClose={handleCloseThreadModal}
           onAddComment={handleAddComment}
           onToggleUpvoteThread={handleToggleUpvoteThread}
           onToggleUpvoteComment={handleToggleUpvoteComment}
-          onSelectThread={(t) => setActiveThreadId(t.id)}
+          onSelectThread={(t) => {
+            setHighlightCommentId(null);
+            setActiveThreadId(t.id);
+          }}
           onOpenAuth={() => setIsAuthOpen(true)}
         />
       )}

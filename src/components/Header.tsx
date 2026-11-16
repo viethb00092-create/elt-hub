@@ -175,7 +175,11 @@ export function Header({
 
               {accountOpen && (
                 <div className="user-dropdown" role="menu">
-                  <div className="user-dropdown-head">
+                  <div
+                    className="user-dropdown-head"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => handleNavClick("/ho-so")}
+                  >
                     <span className={`avatar ${user.role === "admin" ? "avatar-gold" : "avatar-mint"}`}>
                       {user.initials}
                     </span>
@@ -221,6 +225,17 @@ export function Header({
                     <span className="dropdown-section-label">
                       {isEn ? "Personal Account" : "Tài khoản cá nhân"}
                     </span>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="dropdown-item"
+                      onClick={() => handleNavClick("/ho-so")}
+                    >
+                      <Icon name="users" size={16} />
+                      <span>
+                        {isEn ? "My Portal & Activity" : "Cổng cá nhân & Hoạt động"}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"

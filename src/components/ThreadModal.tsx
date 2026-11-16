@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { pickLocalizedText, translateTag, useLanguage } from "../contexts/LanguageContext";
 import { Discussion } from "../types";
 import { AppButton } from "./AppButton";
@@ -9,6 +9,7 @@ export function ThreadModal({
   user,
   thread,
   allThreads,
+  highlightCommentId = null,
   onClose,
   onAddComment,
   onToggleUpvoteThread,
@@ -19,6 +20,7 @@ export function ThreadModal({
   user: { name: string; initials: string } | null;
   thread: Discussion | null;
   allThreads: Discussion[];
+  highlightCommentId?: string | null;
   onClose: () => void;
   onAddComment: (threadId: string, content: string) => void;
   onToggleUpvoteThread: (threadId: string) => void;
@@ -30,6 +32,7 @@ export function ThreadModal({
   const isEn = lang === "en";
 
   const [comment, setComment] = useState("");
+  const commentRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
     if (!thread) return;
@@ -39,6 +42,15 @@ export function ThreadModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [thread, onClose]);
+
+  useEffect(() => {
+    if (!thread || !highlightCommentId) return;
+    const timer = window.setTimeout(() => {
+      const targetEl = commentRefs.current[highlightCommentId];
+      targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [thread, highlightCommentId]);
 
   const sortedComments = useMemo(() => {
     if (!thread) return [];
@@ -138,12 +150,24 @@ export function ThreadModal({
                 const upvotes = item.upvotes ?? 0;
                 const isUpvoted = user ? (item.upvotedBy ?? []).includes(user.name) : false;
                 const isTopHelpful = index === 0 && upvotes > 0;
+                const isHighlighted = highlightCommentId === item.id;
                 const displayReply = pickLocalizedText(lang, item.contentEn, item.content);
 
                 return (
                   <div
                     key={item.id}
+                    ref={(el) => {
+                      commentRefs.current[item.id] = el;
+                    }}
                     className={`reddit-comment-card ${isTopHelpful ? "top-helpful" : ""}`}
+                    style={
+                      isHighlighted
+                        ? {
+                            borderColor: "var(--orange)",
+                            boxShadow: "0 0 0 3px rgba(232, 111, 59, 0.16)",
+                          }
+                        : undefined
+                    }
                   >
                     <button
                       type="button"

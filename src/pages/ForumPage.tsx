@@ -6,6 +6,57 @@ import { pickLocalizedText, translateTag, useLanguage } from "../contexts/Langua
 import { forumCategories } from "../data/mockData";
 import { Discussion } from "../types";
 
+type TimeRange = "all" | "day" | "week" | "month";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const MONTH_MS = 30 * DAY_MS;
+
+function estimateThreadAgeMs(thread: Discussion): number {
+  const raw = (thread.createdAt || "").trim().toLowerCase();
+
+  if (raw === "vừa xong" || raw === "just now") {
+    return thread.createdAtMs ? Math.max(0, Date.now() - thread.createdAtMs) : 60 * 1000;
+  }
+
+  const minMatch = raw.match(/(\d+)\s*(?:phút|min)/i);
+  if (minMatch) return parseInt(minMatch[1], 10) * 60 * 1000;
+
+  const hourMatch = raw.match(/(\d+)\s*(?:giờ|hour|hr)/i);
+  if (hourMatch) return parseInt(hourMatch[1], 10) * 60 * 60 * 1000;
+
+  if (raw.includes("hôm qua") || raw.includes("yesterday")) {
+    return 26 * 60 * 60 * 1000;
+  }
+
+  const dayMatch = raw.match(/(\d+)\s*(?:ngày|day)/i);
+  if (dayMatch) return parseInt(dayMatch[1], 10) * DAY_MS;
+
+  const weekMatch = raw.match(/(\d+)\s*(?:tuần|week)/i);
+  if (weekMatch) return parseInt(weekMatch[1], 10) * WEEK_MS;
+
+  const monthMatch = raw.match(/(\d+)\s*(?:tháng|month)/i);
+  if (monthMatch) return parseInt(monthMatch[1], 10) * MONTH_MS;
+
+  const dateMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dateMatch) {
+    const parsed = new Date(
+      Number(dateMatch[3]),
+      Number(dateMatch[2]) - 1,
+      Number(dateMatch[1]),
+    ).getTime();
+    if (!Number.isNaN(parsed)) {
+      return Math.max(0, Date.now() - parsed);
+    }
+  }
+
+  if (thread.createdAtMs) {
+    return Math.max(0, Date.now() - thread.createdAtMs);
+  }
+
+  return 0;
+}
+
 export function ForumPage({
   user,
   threads,
@@ -25,76 +76,118 @@ export function ForumPage({
   const isEn = lang === "en";
 
   const [category, setCategory] = useState("Tất cả thảo luận");
+  const [timeRange, setTimeRange] = useState<TimeRange>("all");
   const [query, setQuery] = useState("");
 
+  const timeFilterOptions: Array<{ id: TimeRange; labelEn: string; labelVi: string }> = [
+    { id: "all", labelEn: "All Time", labelVi: "Tất cả" },
+    { id: "day", labelEn: "Today", labelVi: "Hôm nay" },
+    { id: "week", labelEn: "This Week", labelVi: "Tuần này" },
+    { id: "month", labelEn: "This Month", labelVi: "Tháng này" },
+  ];
+
   const rankStyles = [
-    {
-      badgeClass: "rank-badge-gold",
-      nameClass: "rank-name-gold",
-      title: isEn ? "Top 1 · ELT Mentor" : "Top 1 · Chuyên gia",
-    },
-    {
-      badgeClass: "rank-badge-blue",
-      nameClass: "rank-name-blue",
-      title: isEn ? "Top 2 · Advisor" : "Top 2 · Cố vấn",
-    },
-    {
-      badgeClass: "rank-badge-orange",
-      nameClass: "rank-name-orange",
-      title: isEn ? "Top 3 · Contributor" : "Top 3 · Truyền lửa",
-    },
+    { badgeClass: "rank-badge-gold", nameClass: "rank-name-gold" },
+    { badgeClass: "rank-badge-blue", nameClass: "rank-name-blue" },
+    { badgeClass: "rank-badge-orange", nameClass: "rank-name-orange" },
+    { badgeClass: "rank-badge-blue", nameClass: "" },
+    { badgeClass: "rank-badge-orange", nameClass: "" },
   ];
 
   const filteredDiscussions = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return threads.filter((item) => {
-      const matchesCategory = category === "Tất cả thảo luận" || item.category === category;
-      const haystack = `${item.title} ${item.titleEn || ""} ${item.content} ${
-        item.contentEn || ""
-      } ${item.author} ${item.category} ${translateTag(item.category, "en")}`.toLowerCase();
-      const matchesQuery = !term || haystack.includes(term);
-      return matchesCategory && matchesQuery;
-    });
-  }, [threads, category, query]);
 
+    return threads
+      .map((item) => ({
+        item,
+        ageMs: estimateThreadAgeMs(item),
+      }))
+      .filter(({ item, ageMs }) => {
+        const matchesCategory = category === "Tất cả thảo luận" || item.category === category;
+
+        const matchesTime =
+          timeRange === "all" ||
+          (timeRange === "day" && ageMs <= DAY_MS) ||
+          (timeRange === "week" && ageMs <= WEEK_MS) ||
+          (timeRange === "month" && ageMs <= MONTH_MS);
+
+        const haystack = `${item.title} ${item.titleEn || ""} ${item.content} ${
+          item.contentEn || ""
+        } ${item.author} ${item.category} ${translateTag(item.category, "en")}`.toLowerCase();
+        const matchesQuery = !term || haystack.includes(term);
+
+        return matchesCategory && matchesTime && matchesQuery;
+      })
+      .sort((a, b) => {
+        const upDiff = (b.item.upvotes ?? 0) - (a.item.upvotes ?? 0);
+        if (upDiff !== 0) return upDiff;
+        return a.ageMs - b.ageMs;
+      })
+      .map(({ item }) => item);
+  }, [threads, category, timeRange, query]);
+
+  // Xếp hạng Contributor thực tế: Ưu tiên (Số bài đăng + Số phản hồi) -> Số Upvote
   const leaderboard = useMemo(() => {
-    const scoreMap = new Map<
+    const memberMap = new Map<
       string,
-      { author: string; initials: string; color: string; points: number }
-    >([
-      [
-        "Nguyễn Minh Anh",
-        { author: "Nguyễn Minh Anh", initials: "MA", color: "avatar-mint", points: 315 },
-      ],
-      ["Trần Thu Hà", { author: "Trần Thu Hà", initials: "TH", color: "avatar-gold", points: 250 }],
-      ["Lê Hoàng Nam", { author: "Lê Hoàng Nam", initials: "HN", color: "avatar-blue", points: 185 }],
-    ]);
+      {
+        author: string;
+        initials: string;
+        color: string;
+        postCount: number;
+        commentCount: number;
+        contributions: number;
+        upvotes: number;
+      }
+    >();
+
+    const ensureMember = (author: string, initials: string, color: string) => {
+      const key = author.trim();
+      let entry = memberMap.get(key);
+      if (!entry) {
+        entry = {
+          author: key,
+          initials,
+          color,
+          postCount: 0,
+          commentCount: 0,
+          contributions: 0,
+          upvotes: 0,
+        };
+        memberMap.set(key, entry);
+      }
+      return entry;
+    };
 
     threads.forEach((thread) => {
-      const existing = scoreMap.get(thread.author) || {
-        author: thread.author,
-        initials: thread.initials,
-        color: thread.color,
-        points: 100,
-      };
-      existing.points += 25 + (thread.upvotes ?? 0) * 2;
-      scoreMap.set(thread.author, existing);
+      if (thread.author?.trim()) {
+        const postAuthor = ensureMember(thread.author, thread.initials, thread.color);
+        postAuthor.postCount += 1;
+        postAuthor.contributions += 1;
+        postAuthor.upvotes += thread.upvotes ?? 0;
+      }
 
       thread.comments.forEach((c) => {
-        const commenter = scoreMap.get(c.author) || {
-          author: c.author,
-          initials: c.initials,
-          color: c.color,
-          points: 100,
-        };
-        commenter.points += 10 + (c.upvotes ?? 0) * 3;
-        scoreMap.set(c.author, commenter);
+        if (c.author?.trim()) {
+          const commentAuthor = ensureMember(c.author, c.initials, c.color);
+          commentAuthor.commentCount += 1;
+          commentAuthor.contributions += 1;
+          commentAuthor.upvotes += c.upvotes ?? 0;
+        }
       });
     });
 
-    return Array.from(scoreMap.values())
-      .sort((a, b) => b.points - a.points)
-      .slice(0, 3);
+    return Array.from(memberMap.values())
+      .sort((a, b) => {
+        if (b.contributions !== a.contributions) {
+          return b.contributions - a.contributions;
+        }
+        if (b.upvotes !== a.upvotes) {
+          return b.upvotes - a.upvotes;
+        }
+        return b.postCount - a.postCount;
+      })
+      .slice(0, 5);
   }, [threads]);
 
   const handleAskClick = () => {
@@ -126,6 +219,7 @@ export function ForumPage({
           />
         </form>
       </section>
+
       <section className="forum-layout">
         <aside className="forum-sidebar">
           <h2>{isEn ? "Categories" : "Danh mục"}</h2>
@@ -145,12 +239,58 @@ export function ForumPage({
         </aside>
 
         <div className="thread-list">
-          <div className="thread-list-heading">
-            <h2>{isEn ? "Latest Discussions" : "Thảo luận mới nhất"}</h2>
-            <span>
-              {filteredDiscussions.length} {isEn ? "topics" : "chủ đề"}
-            </span>
+          <div
+            className="thread-list-heading"
+            style={{
+              flexWrap: "wrap",
+              gap: "12px",
+              paddingBottom: "14px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
+              <h2 style={{ padding: 0 }}>
+                {isEn ? "Top Upvoted Discussions" : "Thảo luận nổi bật (Top Upvote)"}
+              </h2>
+              <span>
+                {filteredDiscussions.length} {isEn ? "topics" : "chủ đề"}
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label={isEn ? "Filter by time" : "Lọc theo thời gian"}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "6px",
+              }}
+            >
+              {timeFilterOptions.map((opt) => {
+                const active = timeRange === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTimeRange(opt.id)}
+                    style={{
+                      padding: "5px 11px",
+                      borderRadius: "99px",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      border: active ? "1px solid var(--orange)" : "1px solid var(--line)",
+                      background: active ? "var(--orange)" : "var(--cream)",
+                      color: active ? "white" : "#53665f",
+                      transition: "0.15s ease",
+                    }}
+                  >
+                    {isEn ? opt.labelEn : opt.labelVi}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
           {filteredDiscussions.length > 0 ? (
             filteredDiscussions.map((item) => {
               const isUpvoted = user ? (item.upvotedBy ?? []).includes(user.name) : false;
@@ -208,8 +348,8 @@ export function ForumPage({
           ) : (
             <div style={{ padding: "48px 20px", textAlign: "center", color: "var(--muted)" }}>
               {isEn
-                ? "No matching discussions found in this category."
-                : "Chưa có bài thảo luận nào phù hợp trong chuyên mục này."}
+                ? "No discussions found for this category and time range."
+                : "Chưa có bài thảo luận nào phù hợp trong khoảng thời gian này."}
             </div>
           )}
         </div>
@@ -237,13 +377,16 @@ export function ForumPage({
                       onSelectThread={onOpenThread}
                     />
                     <small>
-                      {member.points} {isEn ? "pts" : "điểm"} · {style.title}
+                      {isEn
+                        ? `${member.contributions} posts & replies · ▲ ${member.upvotes}`
+                        : `${member.contributions} bài & phản hồi · ▲ ${member.upvotes}`}
                     </small>
                   </div>
                 </div>
               );
             })}
           </div>
+
           <div className="rules-box">
             <Icon name="heart" size={23} />
             <h3>{isEn ? "Collegial Dialogue" : "Trao đổi tử tế"}</h3>

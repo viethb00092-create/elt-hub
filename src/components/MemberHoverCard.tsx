@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { pickLocalizedText, useLanguage } from "../contexts/LanguageContext";
 import { memberProfiles } from "../data/mockData";
 import { Discussion } from "../types";
 
@@ -19,6 +20,9 @@ export function MemberHoverCard({
   align?: "left" | "right";
   onSelectThread?: (thread: Discussion) => void;
 }) {
+  const { lang } = useLanguage();
+  const isEn = lang === "en";
+
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
 
@@ -41,6 +45,7 @@ export function MemberHoverCard({
     const writtenComments: {
       commentId: string;
       content: string;
+      contentEn?: string;
       upvotes: number;
       thread: Discussion;
     }[] = [];
@@ -57,6 +62,7 @@ export function MemberHoverCard({
           writtenComments.push({
             commentId: c.id,
             content: c.content,
+            contentEn: c.contentEn,
             upvotes: c.upvotes ?? 0,
             thread: t,
           });
@@ -65,13 +71,15 @@ export function MemberHoverCard({
     });
 
     const profile = memberProfiles[author] || {
-      role: "Thành viên cộng đồng ELT",
-      school: "Giáo viên Tiếng Anh",
-      bio: "Tích cực chia sẻ kinh nghiệm giảng dạy và học liệu mở cùng đồng nghiệp.",
+      role: isEn ? "ELT Community Educator" : "Thành viên cộng đồng ELT",
+      school: isEn ? "English Language Teacher" : "Giáo viên Tiếng Anh",
+      bio: isEn
+        ? "Actively sharing classroom experiences, lesson ideas, and peer support across the ELT community."
+        : "Tích cực chia sẻ kinh nghiệm giảng dạy và học liệu mở cùng đồng nghiệp.",
     };
 
     return { writtenPosts, writtenComments, totalUpvotes, profile };
-  }, [author, threads]);
+  }, [author, threads, isEn]);
 
   return (
     <span
@@ -103,64 +111,89 @@ export function MemberHoverCard({
           <div className="member-stats-row">
             <div>
               <strong>{activity.writtenPosts.length}</strong>
-              <span>Bài viết</span>
+              <span>{isEn ? "Posts" : "Bài viết"}</span>
             </div>
             <div>
               <strong>{activity.writtenComments.length}</strong>
-              <span>Bình luận</span>
+              <span>{isEn ? "Replies" : "Bình luận"}</span>
             </div>
             <div>
               <strong>{activity.totalUpvotes}</strong>
-              <span>Upvote</span>
+              <span>{isEn ? "Upvotes" : "Upvote"}</span>
             </div>
           </div>
 
           <div className="member-history">
             <div className="member-history-group">
-              <h4>Bài đã viết ({activity.writtenPosts.length})</h4>
+              <h4>
+                {isEn
+                  ? `Topics Started (${activity.writtenPosts.length})`
+                  : `Bài đã viết (${activity.writtenPosts.length})`}
+              </h4>
               {activity.writtenPosts.length > 0 ? (
                 <ul>
-                  {activity.writtenPosts.slice(0, 2).map((post) => (
-                    <li key={post.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpen(false);
-                          onSelectThread?.(post);
-                        }}
-                      >
-                        • {post.title}
-                      </button>
-                    </li>
-                  ))}
+                  {activity.writtenPosts.slice(0, 2).map((post) => {
+                    const postTitle = pickLocalizedText(lang, post.titleEn, post.title);
+                    return (
+                      <li key={post.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            onSelectThread?.(post);
+                          }}
+                        >
+                          • {postTitle}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
-                <p className="member-empty-note">Chưa đăng chủ đề mới.</p>
+                <p className="member-empty-note">
+                  {isEn ? "No topics started yet." : "Chưa đăng chủ đề mới."}
+                </p>
               )}
             </div>
 
             <div className="member-history-group">
-              <h4>Bình luận gần đây ({activity.writtenComments.length})</h4>
+              <h4>
+                {isEn
+                  ? `Recent Replies (${activity.writtenComments.length})`
+                  : `Bình luận gần đây (${activity.writtenComments.length})`}
+              </h4>
               {activity.writtenComments.length > 0 ? (
                 <ul>
-                  {activity.writtenComments.slice(0, 2).map((item) => (
-                    <li key={item.commentId}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpen(false);
-                          onSelectThread?.(item.thread);
-                        }}
-                      >
-                        “{item.content.slice(0, 58)}
-                        {item.content.length > 58 ? "..." : ""}”
-                        <small>trong: {item.thread.title}</small>
-                      </button>
-                    </li>
-                  ))}
+                  {activity.writtenComments.slice(0, 2).map((item) => {
+                    const replyText = pickLocalizedText(lang, item.contentEn, item.content);
+                    const threadTitle = pickLocalizedText(
+                      lang,
+                      item.thread.titleEn,
+                      item.thread.title,
+                    );
+                    return (
+                      <li key={item.commentId}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            onSelectThread?.(item.thread);
+                          }}
+                        >
+                          “{replyText.slice(0, 58)}
+                          {replyText.length > 58 ? "..." : ""}”
+                          <small>
+                            {isEn ? `in: ${threadTitle}` : `trong: ${threadTitle}`}
+                          </small>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
-                <p className="member-empty-note">Chưa có bình luận nào.</p>
+                <p className="member-empty-note">
+                  {isEn ? "No replies posted yet." : "Chưa có bình luận nào."}
+                </p>
               )}
             </div>
           </div>
