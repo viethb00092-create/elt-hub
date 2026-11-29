@@ -1,21 +1,22 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { CurriculumProvider } from "./contexts/CurriculumContext";
+import { LanguageProvider } from "./contexts/LanguageContext";
+import { LevelProvider } from "./contexts/LevelContext";
 import "./index.css";
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Bỏ qua nếu trình duyệt không hỗ trợ
-    });
-  });
-}
-
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
     <BrowserRouter>
-      <App />
+      <LanguageProvider>
+        <LevelProvider>
+          <CurriculumProvider>
+            <App />
+          </CurriculumProvider>
+        </LevelProvider>
+      </LanguageProvider>
     </BrowserRouter>
-  </React.StrictMode>,
+  </StrictMode>,
 );

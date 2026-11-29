@@ -1,316 +1,261 @@
-import { useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useLanguage } from "../contexts/LanguageContext";
-import { User } from "../types";
-import { AppButton } from "./AppButton";
-import { Brand } from "./Brand";
+import { useLevel } from "../contexts/LevelContext";
+import {
+  findSubpageByQuickCode,
+  NAV_PILLARS,
+  PillarId,
+} from "../data/navigation";
 import { Icon } from "./Icon";
 
-export function Header({
-  currentPath,
-  onNavigate,
-  user,
-  savedCount,
-  pendingCount = 0,
-  onOpenSaved,
-  onOpenContribute,
-  onOpenAuth,
-  onLogout,
-}: {
-  currentPath: string;
-  onNavigate: (path: string) => void;
-  user: User | null;
-  savedCount: number;
-  pendingCount?: number;
-  onOpenSaved: () => void;
-  onOpenContribute: () => void;
-  onOpenAuth: () => void;
-  onLogout: () => void;
-}) {
-  const { lang, setLang } = useLanguage();
-  const isEn = lang === "en";
+export function Header() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { lang, toggleLang } = useLanguage();
+  const { level, levelMeta, stars, buildLeveledLink } = useLevel();
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const accountRef = useRef<HTMLDivElement | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<PillarId | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [quickCode, setQuickCode] = useState("");
+  const [codeError, setCodeError] = useState(false);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
-        setAccountOpen(false);
+    setOpenDropdown(null);
+    setMobileOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenDropdown(null);
+        setMobileOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const handleClickOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
-  const handleNavClick = (path: string) => {
-    setMenuOpen(false);
-    setAccountOpen(false);
-    onNavigate(path);
+  const handleMouseEnter = (pillarId: PillarId) => {
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    setOpenDropdown(pillarId);
   };
 
-  const renderLangSwitch = () => (
-    <div
-      role="group"
-      aria-label="Language switcher"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "3px",
-        borderRadius: "99px",
-        border: "1px solid var(--line)",
-        background: "var(--cream)",
-        gap: "2px",
-      }}
-    >
-      <button
-        type="button"
-        onClick={() => setLang("en")}
-        style={{
-          padding: "5px 10px",
-          borderRadius: "99px",
-          fontSize: "12px",
-          fontWeight: 800,
-          background: isEn ? "var(--green)" : "transparent",
-          color: isEn ? "white" : "var(--muted)",
-          transition: "0.15s ease",
-        }}
-      >
-        EN
-      </button>
-      <button
-        type="button"
-        onClick={() => setLang("vi")}
-        style={{
-          padding: "5px 10px",
-          borderRadius: "99px",
-          fontSize: "12px",
-          fontWeight: 800,
-          background: !isEn ? "var(--green)" : "transparent",
-          color: !isEn ? "white" : "var(--muted)",
-          transition: "0.15s ease",
-        }}
-      >
-        VI
-      </button>
-    </div>
-  );
+  const handleMouseLeave = () => {
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpenDropdown(null);
+    }, 150);
+  };
+
+  const handleQuickCodeSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const matched = findSubpageByQuickCode(quickCode);
+    if (!matched) {
+      setCodeError(true);
+      window.setTimeout(() => setCodeError(false), 1800);
+      return;
+    }
+    setQuickCode("");
+    setCodeError(false);
+    navigate(buildLeveledLink(matched.path));
+  };
 
   return (
-    <header className="site-header">
-      <div className="nav-wrap">
-        <Brand onNavigate={handleNavClick} />
-        <nav
-          className={`main-nav ${menuOpen ? "open" : ""}`}
-          aria-label={isEn ? "Main navigation" : "Điều hướng chính"}
-        >
-          <a
-            className={currentPath.startsWith("/ly-thuyet") ? "active" : ""}
-            href="/ly-thuyet"
-            onClick={(event) => {
-              event.preventDefault();
-              handleNavClick("/ly-thuyet");
-            }}
-          >
-            {isEn ? "ELT Theory" : "Lý thuyết"}
-          </a>
-          <a
-            className={currentPath.startsWith("/dien-dan") ? "active" : ""}
-            href="/dien-dan"
-            onClick={(event) => {
-              event.preventDefault();
-              handleNavClick("/dien-dan");
-            }}
-          >
-            {isEn ? "Forum" : "Diễn đàn"}
-          </a>
-          <a
-            className={currentPath.startsWith("/cong-cu") ? "active" : ""}
-            href="/cong-cu"
-            onClick={(event) => {
-              event.preventDefault();
-              handleNavClick("/cong-cu");
-            }}
-          >
-            {isEn ? "Tools" : "Công cụ"}
-          </a>
+    <header className="ks-header" ref={navRef}>
+      <div className="ks-header-inner">
+        {/* Brand Logo */}
+        <Link to="/" className="ks-brand" aria-label="KidSpark English Home">
+          <span className="ks-brand-badge">✨</span>
+          <span className="ks-brand-text">
+            <strong>KidSpark</strong>
+            <small>YLE & KET HUB</small>
+          </span>
+        </Link>
 
-          {!user && (
-            <button
-              type="button"
-              className="mobile-nav-auth-btn"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenAuth();
-              }}
-            >
-              {isEn ? "Sign In / Join Free →" : "Đăng nhập / Tham gia miễn phí →"}
-            </button>
-          )}
+        {/* Desktop Top Navigation (Axis X) */}
+        <nav className="ks-desktop-nav" aria-label="Main Navigation">
+          <Link
+            to="/"
+            className={`ks-nav-link ${location.pathname === "/" ? "active" : ""}`}
+          >
+            Home
+          </Link>
+
+          <Link
+            to="/about-us"
+            className={`ks-nav-link ${location.pathname === "/about-us" ? "active" : ""}`}
+          >
+            About Us
+          </Link>
+
+          {NAV_PILLARS.map((pillar) => {
+            const isPillarActive = location.pathname.startsWith(pillar.basePath);
+            const isOpen = openDropdown === pillar.id;
+
+            return (
+              <div
+                key={pillar.id}
+                className="ks-dropdown-wrap"
+                onMouseEnter={() => handleMouseEnter(pillar.id)}
+                onMouseLeave={handleMouseLeave}
+              >
+                <button
+                  type="button"
+                  className={`ks-nav-link ks-dropdown-trigger ${isPillarActive ? "active" : ""}`}
+                  aria-expanded={isOpen}
+                  onClick={() =>
+                    setOpenDropdown((prev) =>
+                      prev === pillar.id ? null : pillar.id,
+                    )
+                  }
+                >
+                  <span>{pillar.title}</span>
+                  <span className={`ks-chevron ${isOpen ? "rotated" : ""}`}>▾</span>
+                </button>
+
+                {isOpen && (
+                  <div className="ks-dropdown-menu" role="menu">
+                    <div className="ks-dropdown-header">
+                      <div>
+                        <strong>{pillar.title} Hub</strong>
+                        <p>{pillar.description}</p>
+                      </div>
+                      <span className={`ks-level-pill ${levelMeta.colorClass}`}>
+                        {levelMeta.emoji} {levelMeta.shortLabel}
+                      </span>
+                    </div>
+
+                    <div className="ks-dropdown-grid">
+                      {pillar.subpages.map((sub) => {
+                        const subUrl = buildLeveledLink(
+                          `${pillar.basePath}/${sub.slug}`,
+                        );
+                        const isSubActive =
+                          location.pathname === `${pillar.basePath}/${sub.slug}`;
+
+                        return (
+                          <Link
+                            key={sub.slug}
+                            to={subUrl}
+                            role="menuitem"
+                            className={`ks-dropdown-item ${isSubActive ? "active" : ""}`}
+                          >
+                            <span className="ks-sub-icon">{sub.icon}</span>
+                            <div className="ks-sub-copy">
+                              <div className="ks-sub-title-row">
+                                <strong>
+                                  {sub.numberLabel} {sub.title}
+                                </strong>
+                                <span className="ks-code-tag">#{sub.code}</span>
+                              </div>
+                              <small>{sub.shortDesc}</small>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="nav-actions">
-          {renderLangSwitch()}
+        {/* Right Classroom Actions */}
+        <div className="ks-header-actions">
+          <form
+            onSubmit={handleQuickCodeSubmit}
+            className={`ks-quickcode-form ${codeError ? "error" : ""}`}
+            title="Enter Classroom Quick Code (e.g., V1, G2, S2)"
+          >
+            <input
+              type="text"
+              value={quickCode}
+              onChange={(e) => setQuickCode(e.target.value)}
+              placeholder={codeError ? "Try V1..S4" : "Code #V1"}
+              aria-label="Classroom Quick Code"
+              maxLength={4}
+            />
+            <button type="submit" aria-label="Go to lesson code">
+              Go
+            </button>
+          </form>
 
-          {user ? (
-            <div className="user-menu-wrap" ref={accountRef}>
-              <button
-                type="button"
-                className={`user-trigger-btn ${accountOpen ? "open" : ""}`}
-                onClick={() => setAccountOpen((prev) => !prev)}
-                aria-expanded={accountOpen}
-                aria-haspopup="menu"
-              >
-                <span className={`avatar ${user.role === "admin" ? "avatar-gold" : "avatar-mint"}`}>
-                  {user.initials}
-                </span>
-                <span className="user-trigger-name">{user.name}</span>
-                {user.role === "admin" && (
-                  <span className="user-admin-dot">
-                    ADMIN{pendingCount > 0 ? ` · ${pendingCount}` : ""}
-                  </span>
-                )}
-                <span className="user-caret">▾</span>
-              </button>
+          <button
+            type="button"
+            className="ks-lang-toggle"
+            onClick={toggleLang}
+            title="Toggle Bilingual Hint Support (EN / VI)"
+          >
+            {lang === "en" ? "🇬🇧 EN" : "🇻🇳 EN+VI"}
+          </button>
 
-              {accountOpen && (
-                <div className="user-dropdown" role="menu">
-                  <div
-                    className="user-dropdown-head"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => handleNavClick("/ho-so")}
-                  >
-                    <span className={`avatar ${user.role === "admin" ? "avatar-gold" : "avatar-mint"}`}>
-                      {user.initials}
-                    </span>
-                    <div>
-                      <strong>{user.name}</strong>
-                      <span className={`role-pill ${user.role === "admin" ? "is-admin" : ""}`}>
-                        {user.role === "admin"
-                          ? isEn
-                            ? "Administrator (Admin)"
-                            : "Quản trị viên (Admin)"
-                          : isEn
-                            ? "Teacher Member"
-                            : "Giáo viên thành viên"}
-                      </span>
-                    </div>
-                  </div>
+          <div
+            className="ks-star-counter"
+            title={`Active Level: ${level.toUpperCase()} · Stars earned in class`}
+          >
+            <span>⭐</span>
+            <strong>{stars}</strong>
+          </div>
 
-                  {user.role === "admin" && (
-                    <div className="user-dropdown-section">
-                      <span className="dropdown-section-label">
-                        {isEn ? "System Administration" : "Quản trị hệ thống"}
-                      </span>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="dropdown-item is-admin-action"
-                        onClick={() => handleNavClick("/admin")}
-                      >
-                        <Icon name="sparkle" size={16} />
-                        <span>
-                          {isEn ? "Admin Content Studio" : "Cổng đăng bài & Duyệt bài"}
-                          {pendingCount > 0
-                            ? isEn
-                              ? ` (${pendingCount} pending)`
-                              : ` (${pendingCount} chờ duyệt)`
-                            : ""}
-                        </span>
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="user-dropdown-section">
-                    <span className="dropdown-section-label">
-                      {isEn ? "Personal Account" : "Tài khoản cá nhân"}
-                    </span>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="dropdown-item"
-                      onClick={() => handleNavClick("/ho-so")}
-                    >
-                      <Icon name="users" size={16} />
-                      <span>
-                        {isEn ? "My Portal & Activity" : "Cổng cá nhân & Hoạt động"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="dropdown-item"
-                      onClick={() => {
-                        setAccountOpen(false);
-                        onOpenContribute();
-                      }}
-                    >
-                      <Icon name="book" size={16} />
-                      <span>{isEn ? "+ Contribute Resource" : "+ Đóng góp tài liệu"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="dropdown-item"
-                      onClick={() => {
-                        setAccountOpen(false);
-                        onOpenSaved();
-                      }}
-                    >
-                      <Icon name="heart" size={16} />
-                      <span>
-                        {isEn
-                          ? `Saved Resources (${savedCount})`
-                          : `Tài liệu đã lưu (${savedCount})`}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="dropdown-item"
-                      onClick={() => handleNavClick("/dien-dan")}
-                    >
-                      <Icon name="users" size={16} />
-                      <span>{isEn ? "Community Forum" : "Thảo luận cộng đồng"}</span>
-                    </button>
-                  </div>
-
-                  <div className="user-dropdown-footer">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="dropdown-item is-logout"
-                      onClick={() => {
-                        setAccountOpen(false);
-                        onLogout();
-                      }}
-                    >
-                      <span>{isEn ? "Sign Out" : "Đăng xuất"}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              <AppButton className="login-button" onClick={onOpenAuth}>
-                {isEn ? "Sign In" : "Đăng nhập"}
-              </AppButton>
-              <AppButton className="join-button" onClick={onOpenAuth}>
-                {isEn ? "Join Free" : "Tham gia miễn phí"} <Icon name="arrow" size={16} />
-              </AppButton>
-            </>
-          )}
+          <button
+            type="button"
+            className="ks-mobile-btn"
+            aria-label="Toggle Menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            <Icon name={mobileOpen ? "close" : "menu"} size={22} />
+          </button>
         </div>
-
-        <AppButton
-          className="menu-button"
-          onClick={() => setMenuOpen(!menuOpen)}
-          ariaLabel={isEn ? "Open menu" : "Mở menu"}
-        >
-          <Icon name={menuOpen ? "close" : "menu"} size={23} />
-        </AppButton>
       </div>
+
+      {/* Mobile & Tablet Navigation Drawer */}
+      {mobileOpen && (
+        <div className="ks-mobile-drawer">
+          <div className="ks-mobile-links">
+            <Link to="/" className="ks-mobile-top-link">
+              🏠 Home
+            </Link>
+            <Link to="/about-us" className="ks-mobile-top-link">
+              👥 About Us (Group Members)
+            </Link>
+
+            {NAV_PILLARS.map((pillar) => (
+              <div key={pillar.id} className="ks-mobile-group">
+                <div className="ks-mobile-group-title">{pillar.title}</div>
+                <div className="ks-mobile-sublist">
+                  {pillar.subpages.map((sub) => (
+                    <Link
+                      key={sub.slug}
+                      to={buildLeveledLink(`${pillar.basePath}/${sub.slug}`)}
+                      className="ks-mobile-sublink"
+                    >
+                      <span>{sub.icon}</span>
+                      <span>
+                        {sub.numberLabel} {sub.title}
+                      </span>
+                      <small>#{sub.code}</small>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

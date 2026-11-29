@@ -1,0 +1,345 @@
+.gr-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gr-guides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.gr-guide-card {
+  padding: 22px;
+  border-radius: 20px;
+  background: #fdfcf9;
+  border: 1.5px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gr-guide-card h3 {
+  font-size: 22px;
+  color: var(--green);
+  line-height: 1.25;
+}
+
+.gr-formula-table {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--line);
+}
+
+.gr-formula-row {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.gr-sign {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.gr-sign.pos {
+  background: #dcfce7;
+  color: #15803d;
+}
+.gr-sign.neg {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.gr-sign.que {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.gr-signals-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.gr-signal-pill {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #edf5f1;
+  color: var(--green);
+  font-weight: 800;
+}
+
+.gr-examples-list {
+  display: grid;
+  gap: 6px;
+}
+
+.gr-example-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: white;
+  border: 1px solid var(--line);
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--ink);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.gr-example-btn:hover {
+  border-color: var(--orange);
+}
+
+/* 2.2 Sentence Builder */
+.gr-builder-stage {
+  padding: 24px;
+  border-radius: 20px;
+  background: #fbfcfa;
+  border: 1.5px solid var(--line);
+  display: grid;
+  gap: 18px;
+}
+
+.gr-builder-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gr-answer-tray {
+  min-height: 74px;
+  padding: 16px;
+  border-radius: 16px;
+  background: white;
+  border: 2px dashed #b9c9c2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gr-answer-tray.is-correct {
+  border-style: solid;
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.gr-word-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.gr-word-block {
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: white;
+  border: 1.5px solid var(--line);
+  box-shadow: 0 3px 0 #d5dfd9;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  transition: 0.14s ease;
+}
+
+.gr-word-block:hover:not(:disabled) {
+  border-color: var(--orange);
+  transform: translateY(-2px);
+}
+
+.gr-word-block.placed {
+  background: #edf5f1;
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.gr-word-block.used {
+  opacity: 0.32;
+  transform: none;
+  box-shadow: none;
+}
+
+/* 2.3 Error Detective */
+.gr-detective-card {
+  padding: 22px;
+  border-radius: 20px;
+  background: #fdfcf9;
+  border: 1.5px solid var(--line);
+  display: grid;
+  gap: 14px;
+}
+
+.gr-sentence-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--line);
+}
+
+.gr-token-chip {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: #f4f7f5;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  transition: 0.15s ease;
+}
+
+.gr-token-chip:hover {
+  border-color: var(--orange);
+  background: #fff6f0;
+}
+
+.gr-token-chip.found-bug {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+  text-decoration: line-through;
+}
+
+.gr-token-chip.fixed-bug {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+  text-decoration: none;
+}
+
+.gr-token-chip.safe-word {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+/* 2.4 Classroom Quiz Show & Team Battle */
+.gr-team-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.gr-team-box {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: white;
+  border: 2px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gr-team-box.active-turn {
+  border-color: var(--orange);
+  background: #fff6f0;
+  box-shadow: 0 8px 20px rgba(232, 111, 59, 0.14);
+}
+
+.gr-team-box strong {
+  font-size: 15px;
+}
+
+.gr-team-score {
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: var(--green);
+  color: white;
+  font-weight: 900;
+  font-size: 15px;
+}
+
+.gr-quiz-stage {
+  padding: 28px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #174d43 0%, #103831 100%);
+  color: white;
+}
+
+.gr-quiz-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #cde7dc;
+}
+
+.gr-quiz-question {
+  font-size: clamp(20px, 2.5vw, 27px);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 20px;
+}
+
+.gr-quiz-options {
+  display: grid;
+  gap: 11px;
+}
+
+.gr-quiz-opt {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 2px solid transparent;
+  transition: 0.16s ease;
+}
+
+.gr-quiz-opt:hover:not(:disabled) {
+  transform: translateX(4px);
+  border-color: var(--gold);
+}
+
+.gr-quiz-opt.correct {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #14532d;
+}
+
+.gr-quiz-opt.wrong {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #7f1d1d;
+}
+
+.gr-explain-banner {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.13);
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
