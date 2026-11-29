@@ -34,7 +34,11 @@ export function LearningLayout({
         <nav className="ks-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Home</Link>
           <span>›</span>
-          <Link to={buildLeveledLink(`${pillar.basePath}/${pillar.subpages[0].slug}`)}>
+          <Link
+            to={buildLeveledLink(
+              `${pillar.basePath}/${pillar.subpages[0].slug}`,
+            )}
+          >
             {pillar.title}
           </Link>
           <span>›</span>
@@ -44,7 +48,6 @@ export function LearningLayout({
           <span className={`ks-level-pill ${levelMeta.colorClass}`}>
             {levelMeta.emoji} {levelMeta.fullLabel}
           </span>
-          <span className="ks-code-badge">Code #{subpage.code}</span>
         </nav>
 
         {/* Sibling Subpages Quick-Switch Tabs */}
@@ -71,7 +74,7 @@ export function LearningLayout({
         {/* Main Lesson / Interactive Tool Content */}
         <div className="ks-stage-card">{children}</div>
 
-        {/* Related Subpage Footer Navigation (Rubric 2 Navigation Criterion) */}
+        {/* Related Subpage Footer Navigation */}
         <div className="ks-prev-next-bar">
           {prevSub ? (
             <Link

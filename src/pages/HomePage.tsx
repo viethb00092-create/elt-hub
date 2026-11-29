@@ -1,11 +1,11 @@
 import { useNavigate } from "react-router-dom";
+import { Icon } from "../components/Icon";
 import { useLevel } from "../contexts/LevelContext";
 import {
   CAMBRIDGE_LEVELS,
   CefrLevelId,
   NAV_PILLARS,
 } from "../data/navigation";
-import { Icon } from "../components/Icon";
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -26,13 +26,12 @@ export function HomePage() {
               ✨ Interactive Cambridge Primary Hub · Pre-A1 to A2 KET
             </span>
             <h1>
-              Learn, Play & Master English{" "}
-              <em>Step by Step!</em>
+              Learn, Play & Master English <em>Step by Step!</em>
             </h1>
             <p>
-              Choose your Cambridge level on the left, explore Vocabulary,
-              Grammar, or Skills at the top, and practice right in class with
-              audio pronunciation, smart reading highlighters, and live games.
+              Choose your Cambridge level, explore Vocabulary, Grammar, or
+              Skills at the top, and practice right in class with audio
+              pronunciation, smart reading highlighters, and live games.
             </p>
 
             <div className="ks-hero-cta-row">
@@ -43,7 +42,8 @@ export function HomePage() {
                   navigate(buildLeveledLink("/vocabulary/word-bank"))
                 }
               >
-                Start Learning ({level.toUpperCase()}) <Icon name="arrow" size={18} />
+                Start Learning ({level.toUpperCase()}){" "}
+                <Icon name="arrow" size={18} />
               </button>
               <button
                 type="button"
@@ -79,9 +79,9 @@ export function HomePage() {
               ))}
             </div>
             <p className="ks-passport-tip">
-              💡 <strong>Classroom Tip:</strong> Type your teacher’s code (like{" "}
-              <code>V1</code>, <code>G2</code>, or <code>S2</code>) in the top bar
-              to jump straight to today’s activity!
+              ⭐ <strong>How to Earn Stars:</strong> Complete flashcards,
+              spelling dictation, grammar games, reading quizzes, and speaking
+              tasks to collect Stars!
             </p>
           </div>
         </div>
@@ -136,13 +136,12 @@ export function HomePage() {
                     >
                       <div className="ks-sub-card-top">
                         <span className="ks-sub-card-icon">{sub.icon}</span>
-                        <span className="ks-code-tag">#{sub.code}</span>
+                        <span className="ks-tech-pill">{sub.techBadge}</span>
                       </div>
                       <h3>
                         {sub.numberLabel} {sub.title}
                       </h3>
                       <p>{sub.shortDesc}</p>
-                      <span className="ks-tech-pill">{sub.techBadge}</span>
                     </button>
                   ))}
                 </div>

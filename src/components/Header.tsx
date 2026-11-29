@@ -1,24 +1,16 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useLanguage } from "../contexts/LanguageContext";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useLevel } from "../contexts/LevelContext";
-import {
-  findSubpageByQuickCode,
-  NAV_PILLARS,
-  PillarId,
-} from "../data/navigation";
+import { NAV_PILLARS, PillarId } from "../data/navigation";
 import { Icon } from "./Icon";
 
 export function Header() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { lang, toggleLang } = useLanguage();
-  const { level, levelMeta, stars, buildLeveledLink } = useLevel();
+  const { levelMeta, stars, addStars, buildLeveledLink } = useLevel();
 
   const [openDropdown, setOpenDropdown] = useState<PillarId | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [quickCode, setQuickCode] = useState("");
-  const [codeError, setCodeError] = useState(false);
+  const [starInfoOpen, setStarInfoOpen] = useState(false);
 
   const navRef = useRef<HTMLElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -26,6 +18,7 @@ export function Header() {
   useEffect(() => {
     setOpenDropdown(null);
     setMobileOpen(false);
+    setStarInfoOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -33,11 +26,13 @@ export function Header() {
       if (e.key === "Escape") {
         setOpenDropdown(null);
         setMobileOpen(false);
+        setStarInfoOpen(false);
       }
     };
     const handleClickOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
+        setStarInfoOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -57,19 +52,6 @@ export function Header() {
     closeTimerRef.current = window.setTimeout(() => {
       setOpenDropdown(null);
     }, 150);
-  };
-
-  const handleQuickCodeSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const matched = findSubpageByQuickCode(quickCode);
-    if (!matched) {
-      setCodeError(true);
-      window.setTimeout(() => setCodeError(false), 1800);
-      return;
-    }
-    setQuickCode("");
-    setCodeError(false);
-    navigate(buildLeveledLink(matched.path));
   };
 
   return (
@@ -122,7 +104,9 @@ export function Header() {
                   }
                 >
                   <span>{pillar.title}</span>
-                  <span className={`ks-chevron ${isOpen ? "rotated" : ""}`}>▾</span>
+                  <span className={`ks-chevron ${isOpen ? "rotated" : ""}`}>
+                    ▾
+                  </span>
                 </button>
 
                 {isOpen && (
@@ -158,7 +142,6 @@ export function Header() {
                                 <strong>
                                   {sub.numberLabel} {sub.title}
                                 </strong>
-                                <span className="ks-code-tag">#{sub.code}</span>
                               </div>
                               <small>{sub.shortDesc}</small>
                             </div>
@@ -173,42 +156,71 @@ export function Header() {
           })}
         </nav>
 
-        {/* Right Classroom Actions */}
-        <div className="ks-header-actions">
-          <form
-            onSubmit={handleQuickCodeSubmit}
-            className={`ks-quickcode-form ${codeError ? "error" : ""}`}
-            title="Enter Classroom Quick Code (e.g., V1, G2, S2)"
-          >
-            <input
-              type="text"
-              value={quickCode}
-              onChange={(e) => setQuickCode(e.target.value)}
-              placeholder={codeError ? "Try V1..S4" : "Code #V1"}
-              aria-label="Classroom Quick Code"
-              maxLength={4}
-            />
-            <button type="submit" aria-label="Go to lesson code">
-              Go
-            </button>
-          </form>
-
+        {/* Right Classroom Star Counter */}
+        <div className="ks-header-actions" style={{ position: "relative" }}>
           <button
             type="button"
-            className="ks-lang-toggle"
-            onClick={toggleLang}
-            title="Toggle Bilingual Hint Support (EN / VI)"
-          >
-            {lang === "en" ? "🇬🇧 EN" : "🇻🇳 EN+VI"}
-          </button>
-
-          <div
             className="ks-star-counter"
-            title={`Active Level: ${level.toUpperCase()} · Stars earned in class`}
+            onClick={() => setStarInfoOpen((prev) => !prev)}
+            title="Click to view your classroom Star Rewards"
           >
             <span>⭐</span>
-            <strong>{stars}</strong>
-          </div>
+            <strong>{stars} Stars</strong>
+          </button>
+
+          {starInfoOpen && (
+            <div
+              style={{
+                position: "absolute",
+                top: "calc(100% + 10px)",
+                right: 0,
+                width: "270px",
+                padding: "16px",
+                borderRadius: "16px",
+                background: "white",
+                border: "1.5px solid var(--line)",
+                boxShadow: "0 18px 40px rgba(21, 51, 46, 0.16)",
+                zIndex: 80,
+                textAlign: "left",
+              }}
+            >
+              <strong style={{ fontSize: "14.5px", color: "var(--green)" }}>
+                🌟 Student Star Rewards
+              </strong>
+              <p
+                style={{
+                  fontSize: "12.5px",
+                  color: "var(--muted)",
+                  lineHeight: 1.5,
+                  margin: "6px 0 12px",
+                }}
+              >
+                Earn stars automatically as you master words, solve grammar
+                challenges, read stories, and practice speaking!
+              </p>
+              {stars > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addStars(-stars);
+                    setStarInfoOpen(false);
+                  }}
+                  style={{
+                    width: "100%",
+                    padding: "7px 10px",
+                    borderRadius: "9px",
+                    border: "1px solid var(--line)",
+                    background: "#fbfcfa",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    color: "var(--ink)",
+                  }}
+                >
+                  ↺ Reset Stars to 0
+                </button>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -247,7 +259,6 @@ export function Header() {
                       <span>
                         {sub.numberLabel} {sub.title}
                       </span>
-                      <small>#{sub.code}</small>
                     </Link>
                   ))}
                 </div>
