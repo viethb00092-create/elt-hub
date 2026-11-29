@@ -15,7 +15,7 @@ export interface LevelMeta {
 
 export interface SubpageItem {
   slug: string;
-  code: string; // Quick Classroom Code (VD: V1, G2, S3)
+  code: string;
   numberLabel: string;
   title: string;
   shortDesc: string;
@@ -233,24 +233,14 @@ export const GROUP_MEMBERS: GroupMember[] = [
     id: "member-1",
     name: "Hoàng Bá Việt",
     email: "viet.hb00092@sinhvien.hoasen.edu.vn",
-    roleTitle: "Project Lead · System Architect & Skills Hub Designer",
+    roleTitle: "Project Lead · System Architect & Vocabulary Hub Designer",
     avatarInitials: "BV",
     avatarBg: "#dcfce7",
-    assignedPillar: "skills",
-    bio: "Led the 2-axis Cambridge platform architecture and developed the 4 interactive Skills subpages: Synced Listening, Smart Highlighter Reading, Guided Writing, and AI Speaking Lab.",
+    assignedPillar: "vocabulary",
+    bio: "Led the 2-axis Cambridge platform architecture and developed the 4 interactive Vocabulary subpages: Topic Word Bank, IPA Phonics & Spelling Dictation, Word Chunks, and Classroom Vocab Arcade.",
   },
   {
     id: "member-2",
-    name: "Huỳnh Ngọc Minh Khôi",
-    email: "khoi.hnm00013@sinhvien.hoasen.edu.vn",
-    roleTitle: "Vocabulary & Phonics Hub Designer",
-    avatarInitials: "MK",
-    avatarBg: "#fef3c7",
-    assignedPillar: "vocabulary",
-    bio: "Curated and structured the 4 interactive Vocabulary subpages including Topic Word Bank, IPA Phonics & Spelling Dictation, Word Chunks, and Classroom Vocab Arcade.",
-  },
-  {
-    id: "member-3",
     name: "Vũ Đức Anh",
     email: "anh.vd00166@sinhvien.hoasen.edu.vn",
     roleTitle: "Grammar Curriculum & Quiz Show Designer",
@@ -258,6 +248,16 @@ export const GROUP_MEMBERS: GroupMember[] = [
     avatarBg: "#e0f2fe",
     assignedPillar: "grammar",
     bio: "Designed the leveled Grammar learning modules across Pre-A1 to A2 KET, featuring Visual Grammar Guides, Sentence Builder, Error Detective, and Team Battle Quiz Show.",
+  },
+  {
+    id: "member-3",
+    name: "Huỳnh Ngọc Minh Khôi",
+    email: "khoi.hnm00013@sinhvien.hoasen.edu.vn",
+    roleTitle: "Four-Skills Multimedia & EdTech Designer",
+    avatarInitials: "MK",
+    avatarBg: "#fef3c7",
+    assignedPillar: "skills",
+    bio: "Curated the integrated 4-Skills interactive rooms including Synced Listening, Smart Highlighter Reading, Guided Writing Studio, and AI Speaking Lab.",
   },
 ];
 
