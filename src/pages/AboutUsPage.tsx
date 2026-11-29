@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
+import { Icon } from "../components/Icon";
 import { useLevel } from "../contexts/LevelContext";
 import { GROUP_MEMBERS, NAV_PILLARS } from "../data/navigation";
-import { Icon } from "../components/Icon";
 
 export function AboutUsPage() {
   const { buildLeveledLink } = useLevel();
@@ -60,11 +60,14 @@ export function AboutUsPage() {
         {/* Group Members & Page Responsibilities (Rubric 2 Requirement) */}
         <section className="ks-team-section">
           <div className="ks-section-head">
-            <span className="section-kicker">Group Members & Responsibilities</span>
-            <h2>Meet the Designers (Week 10 Presentation)</h2>
+            <span className="section-kicker">
+              Group Members & Responsibilities
+            </span>
+            <h2>Meet Our Project Team</h2>
             <p>
-              Each team member designed one main curriculum hub complete with 4
-              interactive subpages across all four Cambridge levels.
+              Each team member is responsible for one main curriculum hub
+              complete with 4 interactive subpages across all four Cambridge
+              levels.
             </p>
           </div>
 
@@ -83,9 +86,21 @@ export function AboutUsPage() {
                     >
                       {member.avatarInitials}
                     </span>
-                    <div>
-                      <h3>{member.name}</h3>
-                      <span className="ks-member-id">ID: {member.studentId}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ fontSize: "19px", lineHeight: 1.25 }}>
+                        {member.name}
+                      </h3>
+                      <a
+                        href={`mailto:${member.email}`}
+                        className="ks-member-id"
+                        style={{
+                          marginTop: "4px",
+                          wordBreak: "break-all",
+                          display: "inline-block",
+                        }}
+                      >
+                        ✉️ {member.email}
+                      </a>
                       <small>{member.roleTitle}</small>
                     </div>
                   </div>
@@ -94,7 +109,7 @@ export function AboutUsPage() {
 
                   <div className="ks-member-subpages">
                     <strong>
-                      Assigned Page: {pillar.title} (4 Subpages)
+                      Assigned Page: {pillar.title} Hub (4 Subpages)
                     </strong>
                     <ul>
                       {pillar.subpages.map((sub) => (
